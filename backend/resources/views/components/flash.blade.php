@@ -1,6 +1,6 @@
-{{-- Kayıt/silme sonrası bilgi mesajları --}}
+{{-- Info messages after saving or deleting --}}
 @php
-    // Breeze profil sayfası kendi "Kaydedildi." yazısını gösteriyor; o kodları burada gösterme
+    // The Breeze profile page shows its own "Saved." text, so skip those codes here
     $status = session('status');
     if (in_array($status, ['profile-updated', 'password-updated', 'verification-link-sent'], true)) {
         $status = null;

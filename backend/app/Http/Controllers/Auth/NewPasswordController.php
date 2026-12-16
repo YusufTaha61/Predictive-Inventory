@@ -37,10 +37,10 @@ class NewPasswordController extends Controller
             'password' => ['required', 'confirmed', Rules\Password::defaults()],
         ]);
 
-        // Demo hesabın şifresi "şifremi unuttum" ile de sıfırlanamaz
+        // The demo account's password cannot be reset through "forgot password" either
         if (strcasecmp($request->email, (string) config('demo.email')) === 0) {
             return back()->withInput($request->only('email'))
-                ->withErrors(['email' => 'Demo hesabın şifresi sıfırlanamaz.']);
+                ->withErrors(['email' => 'The demo account password cannot be reset.']);
         }
 
         // Here we will attempt to reset the user's password. If it is successful we

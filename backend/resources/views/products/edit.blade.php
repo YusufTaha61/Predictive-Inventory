@@ -1,8 +1,8 @@
 <x-app-layout>
-    <x-slot name="title">Ürünü düzenle</x-slot>
+    <x-slot name="title">Edit product</x-slot>
     <x-slot name="header">
-        <x-page-header title="Ürünü düzenle" :subtitle="$product->name">
-            <a href="{{ route('products.index') }}" class="btn-secondary">Ürünlere dön</a>
+        <x-page-header title="Edit product" :subtitle="$product->name">
+            <a href="{{ route('products.index') }}" class="btn-secondary">Back to products</a>
         </x-page-header>
     </x-slot>
 

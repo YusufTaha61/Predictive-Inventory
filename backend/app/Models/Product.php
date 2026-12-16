@@ -11,9 +11,9 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 class Product extends Model
 {
     /**
-     * Ürünün ölçü birimi seçenekleri (miktar değil, ölçü türü).
+     * Unit options for a product (the kind of measure, not the amount).
      */
-    public const UNITS = ['adet', 'kg', 'litre', 'paket', 'koli'];
+    public const UNITS = ['pcs', 'kg', 'liter', 'pack', 'box'];
 
     protected function casts(): array
     {
@@ -25,7 +25,7 @@ class Product extends Model
     }
 
     /**
-     * Ürün bir şirkete aittir.
+     * A product belongs to a company.
      */
     public function company(): BelongsTo
     {
@@ -33,7 +33,7 @@ class Product extends Model
     }
 
     /**
-     * Bir ürünün birden çok stok hareketi olabilir.
+     * A product can have many stock movements.
      */
     public function stockMovements(): HasMany
     {
@@ -42,7 +42,7 @@ class Product extends Model
 
     
     /**
-     * Bir ürünün birden çok kampanyası olabilir.
+     * A product can have many campaigns.
      */
     public function promotions(): HasMany
     {
@@ -50,7 +50,7 @@ class Product extends Model
     }
 
     /**
-     * Mevcut stok = girişler - (satışlar + fireler)
+     * Current stock = stock in - (sales + waste)
      */
     public function currentStock(): float
     {

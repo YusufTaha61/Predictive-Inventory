@@ -1,18 +1,18 @@
 <x-app-layout>
-    <x-slot name="title">Profil</x-slot>
+    <x-slot name="title">Profile</x-slot>
     <x-slot name="header">
-        <x-page-header title="Profil ve şifre" subtitle="Hesap bilgilerini ve şifreni buradan değiştirebilirsin." />
+        <x-page-header title="Profile and password" subtitle="Change your account details and password here." />
     </x-slot>
 
     @if ($user->isDemo())
-        {{-- Demo hesap korumalı: bilgiler, şifre ve hesap silme kapalı --}}
+        {{-- The demo account is protected: details, password and account deletion are locked --}}
         <div class="card card-body">
             <div class="max-w-xl">
-                <h2 class="card-title text-lg">Demo hesap</h2>
+                <h2 class="card-title text-lg">Demo account</h2>
                 <p class="mt-1 text-sm text-ink-soft">
-                    Bu hesap herkesin deneyebilmesi için ayrılmış bir demo hesaptır.
-                    Adı, e-postası ve şifresi değiştirilemez, hesap silinemez.
-                    Kendi verilerinle çalışmak için yeni bir hesap oluşturabilirsin.
+                    This is a shared demo account that anyone can try.
+                    Its name, email and password cannot be changed, and it cannot be deleted.
+                    Create your own account to work with your own data.
                 </p>
             </div>
         </div>

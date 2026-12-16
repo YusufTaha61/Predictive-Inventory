@@ -12,11 +12,11 @@ use Illuminate\View\View;
 
 class PromotionController extends Controller
 {
-    /** Bir kampanya en fazla bu kadar gün sürebilir */
+    /** A campaign can last at most this many days */
     private const MAX_DAYS = 60;
 
     /**
-     * Önce devam eden ve yaklaşan kampanyalar, sonra bitmiş olanlar.
+     * Running and upcoming campaigns first, then the ones that ended.
      */
     public function index(Request $request): View
     {
@@ -30,7 +30,7 @@ class PromotionController extends Controller
     }
 
     /**
-     * Yeni kampanya formu. Ürün listesi sadece bu şirketin ürünleridir.
+     * New campaign form. The product list only has this company's products.
      */
     public function create(Request $request): View
     {
@@ -45,7 +45,7 @@ class PromotionController extends Controller
         $data = $request->validate([
             'product_id' => [
                 'required',
-                // Ürün mutlaka kullanıcının kendi şirketine ait olmalı.
+                // The product must belong to the user's own company.
                 Rule::exists('products', 'id')->where('company_id', $request->user()->company_id),
             ],
             'name' => ['required', 'string', 'max:255'],
@@ -53,18 +53,18 @@ class PromotionController extends Controller
             'ends_on' => ['required', 'date', 'after_or_equal:starts_on'],
             'discount_percent' => ['nullable', 'numeric', 'min:1', 'max:90'],
         ], [
-            'ends_on.after_or_equal' => 'Bitiş tarihi başlangıç tarihinden önce olamaz.',
+            'ends_on.after_or_equal' => 'The end date cannot be before the start date.',
         ]);
 
-        // Kampanya çok uzun olamaz
+        // A campaign cannot be too long
         $promotion = new Promotion($data);
         if ($promotion->days() > self::MAX_DAYS) {
             throw ValidationException::withMessages([
-                'ends_on' => 'Bir kampanya en fazla '.self::MAX_DAYS.' gün sürebilir.',
+                'ends_on' => 'A campaign can last at most '.self::MAX_DAYS.' days.',
             ]);
         }
 
-        // Aynı ürünün tarihleri çakışan iki kampanyası olamaz
+        // The same product cannot have two campaigns with overlapping dates
         $product = Product::find($data['product_id']);
         $overlaps = $product->promotions()
             ->whereDate('starts_on', '<=', $data['ends_on'])
@@ -72,24 +72,24 @@ class PromotionController extends Controller
             ->exists();
         if ($overlaps) {
             throw ValidationException::withMessages([
-                'starts_on' => 'Bu ürünün bu tarihlerde başka bir kampanyası var.',
+                'starts_on' => 'This product already has another campaign on these dates.',
             ]);
         }
 
-        // promotions() üzerinden oluşturunca company_id otomatik doldurulur.
+        // Creating through promotions() fills in company_id automatically.
         $request->user()->company->promotions()->create($data);
 
         return redirect()->route('promotions.index')
-            ->with('status', 'Kampanya eklendi. Tahminler bu günleri hesaba katacak.');
+            ->with('status', 'Campaign added. Forecasts will take these days into account.');
     }
 
     public function destroy(Request $request, Promotion $promotion): RedirectResponse
     {
-        // Başka şirketin kaydına erişilmeye çalışılırsa 404 döner.
+        // Trying to reach another company's record returns 404.
         abort_unless($promotion->company_id === $request->user()->company_id, 404);
 
         $promotion->delete();
 
-        return redirect()->route('promotions.index')->with('status', 'Kampanya silindi.');
+        return redirect()->route('promotions.index')->with('status', 'Campaign deleted.');
     }
 }

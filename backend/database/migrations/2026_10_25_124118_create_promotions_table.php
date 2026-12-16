@@ -7,7 +7,7 @@ use Illuminate\Support\Facades\Schema;
 return new class extends Migration
 {
     /**
-     * Kampanya / indirim günleri. Tahmin modeli bu günlerde satışın artacağını hesaba katar.
+     * Campaign / discount days. The forecast model expects higher sales on these days.
      */
     public function up(): void
     {
@@ -17,8 +17,8 @@ return new class extends Migration
             $table->foreignId('product_id')->constrained()->cascadeOnDelete();
             $table->string('name');
             $table->date('starts_on');
-            $table->date('ends_on');                                // bu gün de dahil
-            $table->decimal('discount_percent', 5, 2)->nullable(); // boşsa fiyat değişmez (sadece öne çıkarma)
+            $table->date('ends_on');                                // this day is included
+            $table->decimal('discount_percent', 5, 2)->nullable(); // if empty the price stays the same (promotion only)
             $table->timestamps();
 
             $table->index(['product_id', 'starts_on']);

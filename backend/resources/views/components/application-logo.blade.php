@@ -1,4 +1,4 @@
-{{-- Predictive Inventory logosu: üç raf seviyesi ve üstte filizlenen yaprak (tahmin) --}}
+{{-- Predictive Inventory logo: three shelf levels with a sprouting leaf on top (the forecast) --}}
 <svg viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" {{ $attributes }}>
     <rect x="4" y="22" width="24" height="5" rx="1.5" fill="currentColor"/>
     <rect x="4" y="15" width="16" height="5" rx="1.5" fill="currentColor" opacity=".7"/>

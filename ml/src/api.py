@@ -1,18 +1,18 @@
-"""Tahmin API'si (FastAPI). ml klasöründe başlat:
+"""Forecast API (FastAPI). Start it in the ml folder:
 
     uvicorn src.api:app --reload --port 8001
 
-Adresler:
-    GET  /health                  servis çalışıyor mu, hangi model yüklü
-    GET  /forecast/{product_id}   ürünün önümüzdeki 7 günlük satış tahmini
-    POST /reload                  model yeniden eğitildikten sonra yeni modeli yükler
-    GET  /order-suggestion/{id}   kaç tane sipariş verilmeli (?current_stock=)
-    GET  /waste-risk/{id}         ne kadarı fire olur (?current_stock=&shelf_life_days=)
+Endpoints:
+    GET  /health                  is the service up, which model is loaded
+    GET  /forecast/{product_id}   the product's sales forecast for the next 7 days
+    POST /reload                  loads the new model after retraining
+    GET  /order-suggestion/{id}   how many units to order (?current_stock=)
+    GET  /waste-risk/{id}         how much will go to waste (?current_stock=&shelf_life_days=)
 
-Otomatik dokümantasyon: http://127.0.0.1:8001/docs
+Automatic docs: http://127.0.0.1:8001/docs
 
-Not: Bu servis sadece kendi bilgisayarında (127.0.0.1) çalışır ve Laravel tarafından çağrılır.
-Hangi ürünü kimin görebileceğini Laravel kontrol eder.
+Note: this service only runs on your own machine (127.0.0.1) and is called by Laravel.
+Laravel decides who may see which product.
 """
 from __future__ import annotations
 
@@ -26,7 +26,7 @@ _bundle: dict | None = None
 
 
 def get_bundle() -> dict | None:
-    """Model dosyası ilk istekte yüklenir; dosya yoksa None (basit yöntemler kullanılır)."""
+    """The model file loads on the first request; None if there is no file (simple methods are used)."""
     global _bundle
     if _bundle is None and MODEL_PATH.exists():
         _bundle = predict.load_bundle(MODEL_PATH)
@@ -53,7 +53,7 @@ def forecast(product_id: int):
 def reload():
     global _bundle
     if not MODEL_PATH.exists():
-        raise HTTPException(status_code=404, detail="model dosyası yok, önce python -m src.train çalıştır")
+        raise HTTPException(status_code=404, detail="no model file, run python -m src.train first")
     _bundle = predict.load_bundle(MODEL_PATH)
     return {"status": "reloaded", "model": _bundle["model_name"], "trained_until": _bundle["trained_until"]}
 

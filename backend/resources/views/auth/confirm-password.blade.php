@@ -1,6 +1,6 @@
 <x-guest-layout>
     <div class="mb-4 text-sm text-ink-soft">
-        {{ 'Devam etmeden önce şifreni onayla.' }}
+        {{ 'Please confirm your password before continuing.' }}
     </div>
 
     <form method="POST" action="{{ route('password.confirm') }}">
@@ -8,7 +8,7 @@
 
         <!-- Password -->
         <div>
-            <x-input-label for="password" :value="'Şifre'" />
+            <x-input-label for="password" :value="'Password'" />
 
             <x-text-input id="password" class="block mt-1 w-full"
                             type="password"

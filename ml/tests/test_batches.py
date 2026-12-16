@@ -1,4 +1,4 @@
-"""Parti bazlı fire riski testleri (src/batches.py)."""
+"""Tests for batch-based waste risk (src/batches.py)."""
 import unittest
 
 import pandas as pd
@@ -28,8 +28,8 @@ class CurrentBatchesTest(unittest.TestCase):
 
 class SimulateTest(unittest.TestCase):
     def test_old_batch_spoils_new_batch_is_sold(self):
-        # Raf ömrü 4 gün. Eski parti (10 adet) 5 Ekim'de, yeni parti (6 adet) 7 Ekim'de bozulur.
-        # Günde 3 satış: eski partiden 2 günde 6 satılır, 4'ü bozulur. Yeni parti zamanında biter.
+        # Shelf life 4 days. The old batch (10 units) expires on 5 Oct, the new batch (6 units) on 7 Oct.
+        # 3 sales a day: 6 of the old batch sell in 2 days and 4 expire. The new batch sells out in time.
         lots = batches.current_batches(moves([
             ("2026-10-01", "in", 10),
             ("2026-10-03", "in", 6),

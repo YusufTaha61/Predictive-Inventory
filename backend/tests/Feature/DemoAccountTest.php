@@ -50,7 +50,7 @@ class DemoAccountTest extends TestCase
         $user = $this->demoUser();
 
         $this->actingAs($user)
-            ->patch('/profile', ['name' => 'Değişti', 'email' => 'baska@example.com'])
+            ->patch('/profile', ['name' => 'Changed', 'email' => 'other@example.com'])
             ->assertForbidden();
 
         $this->assertSame(config('demo.email'), $user->fresh()->email);

@@ -1,33 +1,33 @@
-"""Sipariş simülasyonu: "alışkanlıkla sipariş mi, tahminle sipariş mi daha az maliyetli?"
+"""Ordering simulation: "is ordering by habit or by forecast cheaper?"
 
-ml klasöründe çalıştır:   python -m src.backtest
+Run in the ml folder:   python -m src.backtest
 
-Son 180 gün yeniden oynatılır. Her ürün için aynı satışlar, aynı raf ömrü, aynı teslimat
-günleri ve aynı başlangıç stoğu kullanılır; sadece SİPARİŞ MİKTARI değişir:
+The last 180 days are replayed. Each product keeps the same sales, shelf life, delivery days
+and starting stock; only the ORDER QUANTITY changes:
 
-  Alışkanlık          marketin şu anki yöntemi: son 2 haftanın ortalamasına bakıp biraz fazla
-                      sipariş vermek (demo verideki market de böyle sipariş veriyor)
-  Eski öneri          uygulamanın ilk kuralı: 7 günlük tahmin + %20 yedek - stok
-  Akıllı (basit)      decision.py hesabı, tahmin = son 4 haftada aynı günün ortalaması
-  Akıllı (ML)         decision.py hesabı, tahmin = Random Forest modeli
+  Habit               the shop's current method: look at the last 2 weeks' average and order
+                      a bit extra (the shop in the demo data orders this way too)
+  Old rule            the app's first rule: 7-day forecast + 20% extra - stock
+  Smart (simple)      decision.py, forecast = average of the same weekday over the last 4 weeks
+  Smart (ML)          decision.py, forecast = Random Forest model
 
-Adil olması için:
-  - model sadece simülasyon döneminden ÖNCEKİ verilerle eğitilir (geleceği görmez)
-  - d gününün tahmini d-7 gününe kadar bilinen satışlarla yapılır (features.py)
+To keep it fair:
+  - the model is trained only on data from BEFORE the simulation period (it cannot see the future)
+  - the forecast for day d uses only sales known up to day d-7 (features.py)
 
-Maliyetler (₺):
-  fire maliyeti    = bozulan ürün x alış fiyatı
-  kaçan kâr        = stok yetmediği için satılamayan ürün x (satış fiyatı - alış fiyatı)
-  toplam maliyet   = fire maliyeti + kaçan kâr
+Costs (₺):
+  waste cost       = spoiled units x purchase price
+  lost margin      = units not sold because stock ran out x (sale price - purchase price)
+  total cost       = waste cost + lost margin
 
-Sınırlama: Gerçek talep bilinmiyor, kayıtlı satışlar talep kabul edilir. Geçmişte stok bittiği
-günlerde gerçek talep daha yüksekti; bu yüzden kaçan satışlar tüm yöntemlerde biraz az görünür.
+Limitation: true demand is unknown, so recorded sales are taken as demand. On days when stock
+ran out in the past, true demand was higher, so lost sales look slightly low for every method.
 """
 from __future__ import annotations
 
 import matplotlib
 
-matplotlib.use("Agg")  # pencere açmadan dosyaya çizer
+matplotlib.use("Agg")  # draws to a file without opening a window
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
@@ -38,28 +38,28 @@ from .features import FEATURES, build_features
 from .train import get_models, predict_units
 
 REPORTS_DIR = ML_DIR / "reports"
-REPLAY_DAYS = 180   # simüle edilen son gün sayısı
-VAL_DAYS = 60       # tahmin hatasını ölçmek için simülasyondan önceki gün sayısı
+REPLAY_DAYS = 180   # number of most recent days simulated
+VAL_DAYS = 60       # days before the simulation used to measure the forecast error
 
-HABIT = "Alışkanlık"
-OLD_RULE = "Eski öneri (7 gün + %20)"
-SMART_SIMPLE = "Akıllı sipariş (basit tahmin)"
-SMART_ML = "Akıllı sipariş (ML)"
+HABIT = "Habit"
+OLD_RULE = "Old rule (7 days + 20%)"
+SMART_SIMPLE = "Smart order (simple forecast)"
+SMART_ML = "Smart order (ML)"
 POLICIES = [HABIT, OLD_RULE, SMART_SIMPLE, SMART_ML]
 
 
 def simulate(demand, shelf_life, delivery_every: int, order_fn, initial_stock: int):
-    """Stoğu gün gün izler. Önce eski parti satılır, raf ömrü dolan parti fire olur.
+    """Tracks stock day by day. The oldest batch sells first; a batch past its shelf life becomes waste.
 
-    order_fn(t, stock) -> t gününün akşamı verilecek sipariş; ertesi sabah gelir.
-                          stock: yarın sabah hâlâ satılabilecek stok (yarın bozulacak olan sayılmaz).
-    Sipariş sadece teslimat günlerinde verilir (her delivery_every günde bir).
-    shelf_life None ise ürün bozulmaz.
-    Dönüş: her gün için (satılan, fire, sabahki stok).
+    order_fn(t, stock) -> the order placed on the evening of day t; it arrives the next morning.
+                          stock: stock still sellable tomorrow morning (what spoils tomorrow is not counted).
+    Orders are only placed on delivery days (every delivery_every days).
+    If shelf_life is None the product does not spoil.
+    Returns, for every day: (sold, waste, morning stock).
     """
     n = len(demand)
     life = shelf_life or 10_000
-    batches = [[int(initial_stock), life]]   # [miktar, son satılabileceği gün + 1]
+    batches = [[int(initial_stock), life]]   # [quantity, last sellable day + 1]
     arriving = 0
     sold, waste, stock_start = np.zeros(n, int), np.zeros(n, int), np.zeros(n, int)
     for t in range(n):
@@ -83,9 +83,9 @@ def simulate(demand, shelf_life, delivery_every: int, order_fn, initial_stock: i
 
 
 def upcoming(F, t: int, days: int) -> np.ndarray:
-    """t gününden sonraki `days` günün tahmini (t+1, t+2, ...).
+    """Forecast for the `days` days after day t (t+1, t+2, ...).
 
-    Sadece 7 gün ilerisi gerçek tahmin; daha sonrası için bir hafta önceki aynı günün tahmini kullanılır.
+    Only 7 days ahead is a real forecast; beyond that, the forecast for the same weekday a week earlier is used.
     """
     out = []
     for k in range(1, days + 1):
@@ -97,11 +97,11 @@ def upcoming(F, t: int, days: int) -> np.ndarray:
 
 
 def habit_rule(sales_before, demand, expires_soon: bool, delivery_every: int):
-    """Marketin alışkanlığı (DemoDataSeeder.php'deki market sahibi gibi).
+    """The shop's habit (like the shop owner in DemoDataSeeder.php).
 
-    Raf ömrü kısa (90 günden az): son 14 günün ortalaması x teslimat aralığı x 1.15
-                                  - stoğun yarısı (rafı tam saymaz)
-    Raf ömrü uzun               : stok 5 günlük satışın altına düşünce 3 haftalık sipariş
+    Short shelf life (under 90 days): last 14 days' average x delivery interval x 1.15
+                                      - half the stock (they don't count the shelf exactly)
+    Long shelf life                 : when stock drops below 5 days of sales, order 3 weeks' worth
     """
     history = list(sales_before[-14:])
 
@@ -126,9 +126,9 @@ def main() -> None:
     end = df["date"].max()
     t0 = end - pd.Timedelta(days=REPLAY_DAYS - 1)
     v0 = t0 - pd.Timedelta(days=VAL_DAYS)
-    print(f"Simülasyon: {t0.date()} - {end.date()} ({REPLAY_DAYS} gün)")
+    print(f"Simulation: {t0.date()} - {end.date()} ({REPLAY_DAYS} days)")
 
-    # 1) Tahmin hatası (yedek stok için): doğrulama döneminden önceki veriyle eğitilen model
+    # 1) Forecast error (for safety stock): model trained on data before the validation period
     model = get_models()["Random Forest"]
     before_val = df[df["date"] < v0]
     model.fit(before_val[FEATURES], before_val["target_ratio"])
@@ -137,7 +137,7 @@ def main() -> None:
     sigma_ml = (val["units_sold"] - val["pred"]).groupby(val["product_id"]).std().fillna(0)
     sigma_simple = (val["units_sold"] - val["dow_mean_4"]).groupby(val["product_id"]).std().fillna(0)
 
-    # 2) Simülasyon tahminleri: simülasyondan önceki tüm veriyle eğitilen model
+    # 2) Simulation forecasts: model trained on all data before the simulation
     model = get_models()["Random Forest"]
     before = df[df["date"] < t0]
     model.fit(before[FEATURES], before["target_ratio"])
@@ -199,28 +199,28 @@ def main() -> None:
 
     cols = ["policy", "waste_pct", "lost_sales_pct", "waste_cost", "lost_margin", "total_cost", "saving_vs_habit_pct"]
     pd.set_option("display.width", 200)
-    print("\nTüm ürünler (fire ve kaçan satış %, maliyetler ₺):")
+    print("\nAll products (waste and lost sales %, costs ₺):")
     print(overall[cols].round(1).to_string(index=False))
-    print("\nSadece bozulabilir ürünler (raf ömrü 7 gün veya daha az):")
+    print("\nPerishable products only (shelf life of 7 days or less):")
     print(summarize(res[res["perishable"]])[cols].round(1).to_string(index=False))
 
-    # Grafik: her yöntemde paranın nereye gittiği.
-    # Eski öneri grafiğe konmaz: maliyeti diğerlerinin 10 katından fazla, çubukları okunmaz hale getirir
-    # (sonucu yukarıdaki tabloda ve CSV dosyasında var).
+    # Chart: where the money goes with each method.
+    # The old rule is left out of the chart: its cost is more than 10x the others and would make the bars unreadable
+    # (its result is in the table above and in the CSV file).
     chart = overall.set_index("policy").loc[[HABIT, SMART_SIMPLE, SMART_ML]]
-    labels = ["Alışkanlık", "Akıllı sipariş\n(basit tahmin)", "Akıllı sipariş\n(ML)"]
+    labels = ["Habit", "Smart order\n(simple forecast)", "Smart order\n(ML)"]
     fig, ax = plt.subplots(figsize=(8, 4.8))
-    ax.bar(labels, chart["waste_cost"], color="#C77D0A", label="Fire maliyeti")
-    ax.bar(labels, chart["lost_margin"], bottom=chart["waste_cost"], color="#1F3A5F", label="Kaçan kâr (stok bitti)")
+    ax.bar(labels, chart["waste_cost"], color="#C77D0A", label="Waste cost")
+    ax.bar(labels, chart["lost_margin"], bottom=chart["waste_cost"], color="#1F3A5F", label="Lost margin (out of stock)")
     for i, total in enumerate(chart["total_cost"]):
-        ax.text(i, total, f"{total:,.0f} ₺".replace(",", "."), ha="center", va="bottom", fontsize=9)
-    ax.set_ylabel(f"Son {REPLAY_DAYS} günde maliyet (₺)")
-    ax.set_title("Aynı satışlar üzerinde sipariş yöntemlerinin karşılaştırılması")
+        ax.text(i, total, f"₺{total:,.0f}", ha="center", va="bottom", fontsize=9)
+    ax.set_ylabel(f"Cost over the last {REPLAY_DAYS} days (₺)")
+    ax.set_title("Ordering methods compared on the same sales")
     ax.legend()
     fig.tight_layout()
     fig.savefig(REPORTS_DIR / "policy_comparison.png", dpi=150)
     plt.close(fig)
-    print(f"\nSonuçlar kaydedildi: {REPORTS_DIR}")
+    print(f"\nResults saved: {REPORTS_DIR}")
 
 
 if __name__ == "__main__":

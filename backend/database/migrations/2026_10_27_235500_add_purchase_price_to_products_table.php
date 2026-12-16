@@ -7,8 +7,8 @@ use Illuminate\Support\Facades\Schema;
 return new class extends Migration
 {
     /**
-     * Ürünlere alış fiyatı ekler (isteğe bağlı).
-     * Boş bırakılırsa sipariş hesabı eski varsayımı (satış fiyatının %60'ı) kullanır.
+     * Adds a purchase price to products (optional).
+     * If empty, the order calculation uses the old assumption (60% of the sale price).
      */
     public function up(): void
     {

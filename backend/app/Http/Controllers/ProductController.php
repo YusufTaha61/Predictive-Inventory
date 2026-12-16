@@ -12,12 +12,12 @@ use Illuminate\View\View;
 class ProductController extends Controller
 {
     /**
-     * Giriş yapan kullanıcının şirketine ait ürünleri listeler.
+     * Lists the products of the logged-in user's company.
      */
     public function index(Request $request): View
     {
         $products = $request->user()->company->products()
-            // Her ürün için giriş ve çıkış (satış + fire) toplamlarını tek sorguda getirir.
+            // Gets stock in and stock out (sales + waste) totals for every product in one query.
             ->withSum(['stockMovements as stock_in' => fn ($q) => $q->where('type', StockMovement::TYPE_IN)], 'quantity')
             ->withSum(['stockMovements as stock_out' => fn ($q) => $q->whereIn('type', [StockMovement::TYPE_SALE, StockMovement::TYPE_WASTE])], 'quantity')
             ->orderBy('name')
@@ -35,10 +35,10 @@ class ProductController extends Controller
     {
         $data = $this->validateProduct($request);
 
-        // products() üzerinden oluşturunca company_id otomatik doldurulur.
+        // Creating through products() fills in company_id automatically.
         $request->user()->company->products()->create($data);
 
-        return redirect()->route('products.index')->with('status', 'Ürün eklendi.');
+        return redirect()->route('products.index')->with('status', 'Product added.');
     }
 
     public function edit(Request $request, Product $product): View
@@ -54,7 +54,7 @@ class ProductController extends Controller
 
         $product->update($this->validateProduct($request, $product));
 
-        return redirect()->route('products.index')->with('status', 'Ürün güncellendi.');
+        return redirect()->route('products.index')->with('status', 'Product updated.');
     }
 
     public function destroy(Request $request, Product $product): RedirectResponse
@@ -63,11 +63,11 @@ class ProductController extends Controller
 
         $product->delete();
 
-        return redirect()->route('products.index')->with('status', 'Ürün silindi.');
+        return redirect()->route('products.index')->with('status', 'Product deleted.');
     }
 
     /**
-     * Başka şirketin ürününe erişilmeye çalışılırsa 404 döner.
+     * Trying to reach another company's product returns 404.
      */
     private function ensureOwnProduct(Request $request, Product $product): void
     {

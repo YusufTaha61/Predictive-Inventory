@@ -16,14 +16,14 @@ return new class extends Migration
             $table->foreignId('company_id')->constrained()->cascadeOnDelete();
             $table->foreignId('product_id')->constrained()->cascadeOnDelete();
 
-            // Hareket türü: in (giriş), sale (satış), waste (fire)
+            // Movement type: in (stock in), sale, waste
             $table->string('type', 10);
             $table->decimal('quantity', 10, 2);
             $table->date('moved_on');
             $table->string('note')->nullable();
             $table->timestamps();
 
-            // ML modeli ürün + tarih bazında okuyacak; bu sorgu hızlı olsun.
+            // The ML model reads by product + date, so keep that query fast.
             $table->index(['product_id', 'moved_on']);
         });
     }

@@ -20,7 +20,7 @@ class Promotion extends Model
     }
 
     /**
-     * Kampanya bir şirkete aittir.
+     * A campaign belongs to a company.
      */
     public function company(): BelongsTo
     {
@@ -28,7 +28,7 @@ class Promotion extends Model
     }
 
     /**
-     * Kampanya bir ürüne aittir.
+     * A campaign belongs to a product.
      */
     public function product(): BelongsTo
     {
@@ -36,7 +36,7 @@ class Promotion extends Model
     }
 
     /**
-     * Kampanya boyunca ürünün satış fiyatı.
+     * The product's sale price during the campaign.
      */
     public function priceFor(Product $product): float
     {
@@ -48,7 +48,7 @@ class Promotion extends Model
     }
 
     /**
-     * Kampanya kaç gün sürüyor (başlangıç ve bitiş günü dahil).
+     * How many days the campaign lasts (start and end days included).
      */
     public function days(): int
     {
@@ -56,7 +56,7 @@ class Promotion extends Model
     }
 
     /**
-     * "active" (devam ediyor), "upcoming" (ileride) ya da "past" (bitti).
+     * "active" (running), "upcoming" (in the future) or "past" (ended).
      */
     public function status(?Carbon $today = null): string
     {

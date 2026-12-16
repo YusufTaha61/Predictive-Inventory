@@ -10,7 +10,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 class Company extends Model
 {
     /**
-     * Bir şirketin birden çok kullanıcısı olabilir.
+     * A company can have many users.
      */
     public function users(): HasMany
     {
@@ -18,7 +18,7 @@ class Company extends Model
     }
 
     /**
-     * Bir şirketin birden çok ürünü olabilir.
+     * A company can have many products.
      */
     public function products(): HasMany
     {
@@ -26,7 +26,7 @@ class Company extends Model
     }
 
     /**
-     * Bir şirketin birden çok stok hareketi olabilir.
+     * A company can have many stock movements.
      */
     public function stockMovements(): HasMany
     {
@@ -35,7 +35,7 @@ class Company extends Model
 
     
     /**
-     * Bir şirketin birden çok kampanyası olabilir.
+     * A company can have many campaigns.
      */
     public function promotions(): HasMany
     {

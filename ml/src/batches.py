@@ -1,16 +1,17 @@
-"""Parti (lot) bazlı fire riski.
+"""Batch (lot) based waste risk.
 
-Eski hesap tüm stoğu aynı gün gelmiş gibi düşünüyordu: "elimdeki stok - raf ömrü boyunca satılabilecek".
-Ama stok farklı günlerde gelen partilerden oluşur. 3 gün önce gelen süt, dün gelen sütten önce bozulur.
+The old calculation treated all stock as if it arrived on the same day: "stock on hand - what can
+be sold during the shelf life". But stock is made of batches that arrived on different days.
+Milk delivered 3 days ago spoils before milk delivered yesterday.
 
-Yeni hesap:
-  1. Stok girişleri (in) birer parti sayılır: geliş günü + miktar.
-     Bozulma günü = geliş günü + raf ömrü (o gün artık satılamaz).
-  2. Geçmiş satışlar ve fireler partilerden "ilk giren ilk çıkar" (FIFO) mantığıyla düşülür:
-     önce en eski parti tükenir. Böylece bugün elde hangi partiden ne kadar kaldığı bulunur.
-  3. Gelecek günler tek tek ilerletilir: her gün önce bozulan partiler ayrılır (fire riski),
-     sonra o günün tahmini satışı en eski partiden düşülür.
-  4. Bozulma gününe kadar satılamayan miktar = o partinin fire riski.
+New calculation:
+  1. Each stock-in record (in) is a batch: arrival day + quantity.
+     Expiry day = arrival day + shelf life (it can no longer be sold on that day).
+  2. Past sales and waste are taken from the batches first-in, first-out (FIFO):
+     the oldest batch runs out first. That gives how much of each batch is left today.
+  3. Future days are stepped through one by one: each day, expired batches are set aside
+     (waste risk), then that day's forecast sales are taken from the oldest batch.
+  4. Whatever cannot be sold before the expiry day = that batch's waste risk.
 """
 from __future__ import annotations
 
@@ -18,20 +19,20 @@ from datetime import timedelta
 
 import pandas as pd
 
-MAX_SIM_DAYS = 400  # en fazla bu kadar gün ileriye bakılır
+MAX_SIM_DAYS = 400  # look at most this many days ahead
 
 
 def current_batches(movements: pd.DataFrame, shelf_life_days: int) -> list[dict]:
-    """Bugün elde kalan partiler (en eskiden yeniye).
+    """Batches left on hand today (oldest to newest).
 
     movements: date, type ('in' / 'sale' / 'waste'), quantity
-    Aynı gün içinde önce girişler, sonra çıkışlar işlenir.
+    Within a day, stock in is handled before stock out.
     """
     if movements.empty:
         return []
     m = movements.copy()
     m["date"] = pd.to_datetime(m["date"])
-    m["order"] = (m["type"] != "in").astype(int)  # girişler önce
+    m["order"] = (m["type"] != "in").astype(int)  # stock in first
     m = m.sort_values(["date", "order"], kind="stable")
 
     batches: list[dict] = []
@@ -46,7 +47,7 @@ def current_batches(movements: pd.DataFrame, shelf_life_days: int) -> list[dict]
 
 
 def _take(batches: list[dict], qty: float) -> float:
-    """En eski partiden başlayarak qty kadar düşer; karşılanabilen miktarı döndürür."""
+    """Takes qty starting from the oldest batch; returns the amount that could be covered."""
     taken = 0.0
     for b in batches:
         if qty - taken <= 1e-9:
@@ -59,10 +60,10 @@ def _take(batches: list[dict], qty: float) -> float:
 
 
 def simulate(batches: list[dict], daily_forecast, first_day) -> list[dict]:
-    """Partileri gelecek günlerde satışla eritir; her parti için fire riskini hesaplar.
+    """Uses up the batches with sales over the coming days; calculates the waste risk per batch.
 
-    daily_forecast: first_day'den başlayarak günlük tahmini satış (liste uzatılabilir: tekrarlanır).
-    Dönen liste her parti için: arrived_on, expires_on, quantity (bugün elde), units_at_risk.
+    daily_forecast: forecast daily sales starting at first_day (the list repeats if longer is needed).
+    The returned list has, per batch: arrived_on, expires_on, quantity (on hand today), units_at_risk.
     """
     first_day = pd.Timestamp(first_day)
     result = [{**b, "start_quantity": b["quantity"], "units_at_risk": 0.0} for b in batches]
@@ -73,7 +74,7 @@ def simulate(batches: list[dict], daily_forecast, first_day) -> list[dict]:
     days = min(MAX_SIM_DAYS, max(1, (last_expiry - first_day).days + 1))
     for i in range(days):
         day = first_day + timedelta(days=i)
-        # 1) Bugün bozulan (veya zaten bozulmuş) partiler satılamaz
+        # 1) Batches that expire today (or already expired) cannot be sold
         for b in open_batches:
             if b["expires_on"] <= day:
                 b["units_at_risk"] = b["quantity"]
@@ -81,7 +82,7 @@ def simulate(batches: list[dict], daily_forecast, first_day) -> list[dict]:
         open_batches = [b for b in open_batches if b["quantity"] > 1e-9]
         if not open_batches:
             break
-        # 2) Günün tahmini satışı en eski partiden düşülür
+        # 2) The day's forecast sales come out of the oldest batch
         _take(open_batches, forecast[i % len(forecast)])
 
     return [{

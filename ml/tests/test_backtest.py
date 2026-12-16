@@ -1,4 +1,4 @@
-"""Sipariş simülasyonunun testleri (src/backtest.py)."""
+"""Tests for the ordering simulation (src/backtest.py)."""
 import unittest
 
 import numpy as np
@@ -8,7 +8,7 @@ from src.backtest import simulate, upcoming
 
 class SimulateTest(unittest.TestCase):
     def test_unsold_one_day_product_is_wasted(self):
-        # Her gün 10 ekmek gelir, 6 tanesi satılır: kalan 4'ü ertesi gün fire olur
+        # 10 loaves arrive every day and 6 sell: the other 4 become waste the next day
         sold, waste, _ = simulate([6] * 5, shelf_life=1, delivery_every=1,
                                   order_fn=lambda t, stock: 10, initial_stock=10)
         self.assertEqual(list(sold), [6] * 5)

@@ -14,12 +14,12 @@ class StockMovement extends Model
     public const TYPE_WASTE = 'waste';
 
     /**
-     * Hareket türleri ve ekranda görünen Türkçe adları.
+     * Movement types and the names shown on screen.
      */
     public const TYPES = [
-        self::TYPE_IN => 'Giriş',
-        self::TYPE_SALE => 'Satış',
-        self::TYPE_WASTE => 'Fire',
+        self::TYPE_IN => 'Stock in',
+        self::TYPE_SALE => 'Sale',
+        self::TYPE_WASTE => 'Waste',
     ];
 
     protected function casts(): array
@@ -31,7 +31,7 @@ class StockMovement extends Model
     }
 
     /**
-     * Hareket bir şirkete aittir.
+     * A movement belongs to a company.
      */
     public function company(): BelongsTo
     {
@@ -39,7 +39,7 @@ class StockMovement extends Model
     }
 
     /**
-     * Hareket bir ürüne aittir.
+     * A movement belongs to a product.
      */
     public function product(): BelongsTo
     {
@@ -47,7 +47,7 @@ class StockMovement extends Model
     }
 
     /**
-     * Türün Türkçe adı (ör. "Satış").
+     * The type's display name (e.g. "Sale").
      */
     public function typeLabel(): string
     {

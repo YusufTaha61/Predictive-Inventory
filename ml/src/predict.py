@@ -1,17 +1,17 @@
-"""Tahmin: bir ürün için önümüzdeki 7 günün satış tahmini.
+"""Forecast: sales forecast for one product over the next 7 days.
 
-Yöntem her istekte otomatik seçilir:
-  ml                 model bu ürünü tanıyor ve en az 35 günlük geçmiş var
-  seasonal_average   en az 28 gün geçmiş var: son 4 haftada aynı günün ortalaması
-  history_average    daha az geçmiş var (yeni ürün): eldeki günlerin ortalaması
-  no_data            hiç hareket yok: tahmin yapılamaz
+The method is chosen automatically on every request:
+  ml                 the model knows this product and there are at least 35 days of history
+  seasonal_average   at least 28 days of history: average of the same weekday over the last 4 weeks
+  history_average    less history (new product): average of the available days
+  no_data            no movements at all: no forecast possible
 
-Kampanyalar: ML modeli kampanyayı (on_promo, price_ratio) kendisi hesaba katar.
-Basit yöntemler ortalamayı kampanyasız günlerden alır, sonra kampanya günlerinin tahminini
-bu ürünün geçmiş kampanyalarında ölçülen artışla çarpar (geçmiş kampanya azsa %30 artış varsayılır).
+Campaigns: the ML model accounts for campaigns itself (on_promo, price_ratio).
+The simple methods take the average from non-campaign days, then multiply campaign days
+by the uplift measured in this product's past campaigns (30% if there are few past campaigns).
 
-Özellikler eğitimdeki kodla (features.build_features) üretilir;
-böylece eğitim ve tahmin birbirinden farklılaşamaz.
+Features are built with the same code as in training (features.build_features),
+so training and prediction cannot drift apart.
 """
 from __future__ import annotations
 
@@ -26,9 +26,9 @@ from .features import FEATURES, HORIZON, MIN_HISTORY_DAYS, add_promotions, build
 from .train import predict_units
 
 
-DEFAULT_PROMO_UPLIFT = 1.3  # geçmiş kampanya azsa: kampanya günü %30 fazla satış
-MIN_PROMO_DAYS = 3          # artışı ölçmek için gereken en az geçmiş kampanya günü
-MAX_PROMO_UPLIFT = 3.0      # ölçülen artış en fazla 3 kat kabul edilir
+DEFAULT_PROMO_UPLIFT = 1.3  # few past campaigns: assume 30% more sales on a campaign day
+MIN_PROMO_DAYS = 3          # minimum past campaign days needed to measure the uplift
+MAX_PROMO_UPLIFT = 3.0      # the measured uplift is capped at 3x
 
 
 def load_bundle(path) -> dict:
@@ -44,7 +44,7 @@ def _forecast_ml(bundle, sales, products, promotions, future_days) -> np.ndarray
 
 
 def _forecast_seasonal(history: pd.Series, future_days) -> np.ndarray:
-    """history: sadece kampanyasız günlerin satışları."""
+    """history: sales of non-campaign days only."""
     out = []
     for day in future_days:
         same_weekday = [history.get(day - pd.Timedelta(weeks=w)) for w in range(1, 5)]
@@ -54,7 +54,7 @@ def _forecast_seasonal(history: pd.Series, future_days) -> np.ndarray:
 
 
 def promo_uplift(sales: pd.DataFrame) -> tuple[float, bool]:
-    """Kampanya günü kaç kat fazla satılıyor? (çarpan, bu üründe ölçüldü mü?)"""
+    """How many times more sells on a campaign day? (multiplier, measured for this product?)"""
     promo = sales["on_promo"] == 1
     base = sales.loc[~promo, "units_sold"].mean() if (~promo).any() else 0.0
     if promo.sum() >= MIN_PROMO_DAYS and base > 0:
@@ -64,30 +64,30 @@ def promo_uplift(sales: pd.DataFrame) -> tuple[float, bool]:
 
 
 def _apply_promotions(sales, future_promo: np.ndarray, values: np.ndarray, warnings: list[str]) -> np.ndarray:
-    """Sadece basit yöntemler için: kampanya günlerinde tahmini artırır."""
+    """Only for the simple methods: raises the forecast on campaign days."""
     if not future_promo.any():
         return values
     uplift, measured = promo_uplift(sales)
-    source = "bu ürünün geçmiş kampanyalarından ölçüldü" if measured else "varsayılan, geçmiş kampanya az"
-    warnings.append(f"kampanya günlerinde tahmin x{uplift:.2f} artırıldı ({source})")
+    source = "measured from this product's past campaigns" if measured else "default, few past campaigns"
+    warnings.append(f"forecast raised x{uplift:.2f} on campaign days ({source})")
     return np.where(future_promo, values * uplift, values)
 
 
 def forecast(bundle: dict | None, product_id: int) -> dict:
     products = load_products(product_id)
     if products.empty:
-        raise LookupError(f"ürün bulunamadı: {product_id}")
+        raise LookupError(f"product not found: {product_id}")
 
     sales = load_daily_sales(product_id)
     if sales.empty:
         return {"product_id": product_id, "method": "no_data", "forecast": [], "total_next_7_days": None,
-                "warnings": ["bu ürünün hiç hareketi yok, tahmin yapılamıyor"]}
+                "warnings": ["this product has no movements, so no forecast can be made"]}
 
     last_day = sales["date"].max()
     future_days = pd.date_range(last_day + pd.Timedelta(days=1), periods=HORIZON, freq="D")
     n_days = len(sales)
 
-    # Geçmiş ve gelecek günlerin kampanya bilgisi
+    # Campaign info for past and future days
     promotions = load_promotions(product_id)
     sales = add_promotions(sales, promotions)
     future = add_promotions(pd.DataFrame({"date": future_days, "product_id": product_id}), promotions)
@@ -100,10 +100,10 @@ def forecast(bundle: dict | None, product_id: int) -> dict:
                                             promotions, future_days)
     else:
         if bundle is None:
-            warnings.append("model henüz eğitilmedi (python -m src.train)")
+            warnings.append("the model has not been trained yet (python -m src.train)")
         elif not known and n_days >= MIN_HISTORY_DAYS:
-            warnings.append("ürün eğitimden sonra eklendi: model yeniden eğitilene kadar basit ortalama kullanılıyor")
-        # Ortalama kampanyasız günlerden alınır (hepsi kampanyalıysa tüm günler)
+            warnings.append("product was added after training: a simple average is used until the model is retrained")
+        # The average comes from non-campaign days (all days if every day had a campaign)
         regular = sales[sales["on_promo"] == 0]
         if regular.empty:
             regular = sales
@@ -111,7 +111,7 @@ def forecast(bundle: dict | None, product_id: int) -> dict:
         if n_days >= 28:
             method, values = "seasonal_average", _forecast_seasonal(history, future_days)
         else:
-            warnings.append(f"sadece {n_days} günlük geçmiş var, tahmin bu günlerin ortalaması")
+            warnings.append(f"only {n_days} days of history, the forecast is their average")
             method, values = "history_average", np.full(HORIZON, history.mean())
         values = _apply_promotions(sales, future_promo, values, warnings)
 
@@ -126,10 +126,10 @@ def forecast(bundle: dict | None, product_id: int) -> dict:
 
 
 def order_suggestion(bundle: dict | None, product_id: int, current_stock: float) -> dict:
-    """Kaç tane sipariş vermeli? = teslimata kadar beklenen satış + yedek stok - elimdeki stok
+    """How many to order? = expected sales until delivery + safety stock - stock on hand
 
-    Hesabın ayrıntısı decision.py'de: yedek stok tahmin hatasına ve ürünün bozulup
-    bozulmadığına göre değişir, sipariş raf ömründen uzun bir süreyi karşılamaz.
+    Details are in decision.py: safety stock depends on the forecast error and on whether
+    the product is perishable, and an order never covers more than the shelf life.
     """
     fc = forecast(bundle, product_id)
     if fc["total_next_7_days"] is None:
@@ -143,12 +143,12 @@ def order_suggestion(bundle: dict | None, product_id: int, current_stock: float)
     cost = decision.unit_cost(price, purchase)
     warnings = list(fc["warnings"])
     if not decision.has_purchase_price(purchase):
-        warnings.append("alış fiyatı girilmemiş, satış fiyatının %60'ı varsayıldı")
+        warnings.append("no purchase price entered, 60% of the sale price was assumed")
 
     every = load_delivery_every(product_id).get(product_id)
     if every is None:
-        warnings.append(f"teslimat aralığı bilinmiyor (son 90 günde az stok girişi var), "
-                        f"{decision.DEFAULT_COVER_DAYS} gün varsayıldı")
+        warnings.append(f"delivery interval unknown (few stock-in records in the last 90 days), "
+                        f"{decision.DEFAULT_COVER_DAYS} days assumed")
     days = decision.cover_days(every, shelf)
     daily = decision.extend_forecast([d["units"] for d in fc["forecast"]], days)
     sigma = decision.forecast_error_std(load_daily_sales(product_id)["units_sold"])
@@ -183,12 +183,13 @@ def _risk_level(at_risk: float, stock: float) -> str:
 
 
 def waste_risk(bundle: dict | None, product_id: int, current_stock: float, shelf_life_days: int) -> dict:
-    """Ne kadarı fire olur?
+    """How much will go to waste?
 
-    Önce parti bazlı hesap denenir (batches.py): stok, farklı günlerde gelen partilere bölünür
-    ve her partinin bozulmadan önce satılıp satılamayacağına bakılır.
-    Hareketlerden bulunan stok, Laravel'in gönderdiği stokla uyuşmuyorsa (örneğin stok eksiye
-    düşmüşse) eski basit hesaba dönülür: elimdeki stok - raf ömrü boyunca satılabilecek miktar.
+    First the batch-based calculation is tried (batches.py): stock is split into batches that
+    arrived on different days, and each batch is checked for whether it sells before it expires.
+    If the stock found from the movements does not match the stock Laravel sends (for example
+    when stock went negative), it falls back to the simple calculation: stock on hand - what can
+    be sold during the shelf life.
     """
     fc = forecast(bundle, product_id)
     if fc["total_next_7_days"] is None:
@@ -206,7 +207,7 @@ def waste_risk(bundle: dict | None, product_id: int, current_stock: float, shelf
         calc = "batches"
     else:
         if current_stock > 0:
-            warnings.append("parti bilgisi stokla uyuşmuyor, fire riski basit yöntemle hesaplandı")
+            warnings.append("batch data does not match the stock, waste risk was calculated with the simple method")
         if shelf_life_days <= len(daily):
             sellable = sum(daily[:shelf_life_days])
         else:

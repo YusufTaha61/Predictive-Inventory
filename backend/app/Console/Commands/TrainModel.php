@@ -11,24 +11,24 @@ class TrainModel extends Command
 {
     protected $signature = 'ml:train';
 
-    protected $description = 'Tahmin modelini eğitir ve çalışan ML servisine yükler';
+    protected $description = 'Trains the forecast model and loads it into the running ML service';
 
     public function handle(): int
     {
-        // ml klasörü backend'in yanında duruyor
+        // The ml folder sits next to backend
         $mlDir = base_path('../ml');
         $python = PHP_OS_FAMILY === 'Windows'
             ? $mlDir . '/.venv/Scripts/python.exe'
             : $mlDir . '/.venv/bin/python';
 
         if (! file_exists($python)) {
-            $this->error("Python bulunamadı: {$python}");
-            $this->line('Önce ml klasöründe sanal ortamı (.venv) kur.');
+            $this->error("Python not found: {$python}");
+            $this->line('Set up the virtual environment (.venv) in the ml folder first.');
             return self::FAILURE;
         }
 
-        // 1) Modeli eğit
-        $this->info('1/2 Model eğitiliyor...');
+        // 1) Train the model
+        $this->info('1/2 Training the model...');
         $result = Process::path($mlDir)
             ->env(['PYTHONUTF8' => '1'])
             ->timeout(600)
@@ -37,21 +37,21 @@ class TrainModel extends Command
             });
 
         if ($result->failed()) {
-            $this->error('Eğitim başarısız oldu.');
+            $this->error('Training failed.');
             return self::FAILURE;
         }
 
-        // 2) Çalışan servise yeni modeli yüklet
-        $this->info('2/2 Yeni model servise yükleniyor...');
+        // 2) Load the new model into the running service
+        $this->info('2/2 Loading the new model into the service...');
         try {
             $response = Http::timeout(30)->post(rtrim(config('services.ml.url'), '/') . '/reload');
         } catch (ConnectionException $e) {
-            $this->warn('ML servisi çalışmıyor. Model kaydedildi, servis başlatılınca otomatik yüklenecek.');
+            $this->warn('The ML service is not running. The model was saved and will load automatically when the service starts.');
             return self::SUCCESS;
         }
 
         if ($response->failed()) {
-            $this->error('Servis modeli yükleyemedi: ' . ($response->json('detail') ?? $response->status()));
+            $this->error('The service could not load the model: ' . ($response->json('detail') ?? $response->status()));
             return self::FAILURE;
         }
 

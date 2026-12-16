@@ -1,23 +1,23 @@
-"""Akıllı sipariş hesabı: tahmini bir sipariş miktarına çevirir.
+"""Smart ordering: turns a forecast into an order quantity.
 
-Eski kural "7 günlük satış + %20 yedek - stok" idi. İki sorunu vardı:
-  1. Her ürüne aynı %20 yedek veriliyordu. Ekmek gibi 1 günde bozulan bir ürün için
-     fazla yedek = fire; makarna gibi bozulmayan bir ürün için az yedek = rafın boş kalması.
-  2. Her zaman 7 günlük sipariş öneriliyordu. Raf ömrü 1 gün olan ürünün 6 günlüğü çöpe gider.
+The old rule was "7 days of sales + 20% extra - stock". It had two problems:
+  1. Every product got the same 20% extra. For something like bread that spoils in a day,
+     extra stock = waste; for something like pasta that never spoils, too little = empty shelves.
+  2. It always suggested 7 days' worth. For a product with a 1-day shelf life, 6 days of it go in the bin.
 
-Yeni hesap:
-  sipariş = bir sonraki teslimata kadar beklenen satış + yedek stok - elimdeki stok
+New calculation:
+  order = expected sales until the next delivery + safety stock - stock on hand
 
-  - Kaç günlük sipariş: bir sonraki teslimata kadar (teslimat aralığı), ama ürünün raf
-    ömründen uzun değil. Tahmin 7 gün için var; daha uzun sürelerde 7 günlük tahmin tekrarlanır.
-  - Yedek stok = z x tahmin hatası x karekök(gün sayısı). Tahmin ne kadar çok yanılıyorsa
-    yedek o kadar fazla olur.
-  - z, "talebin yüzde kaçını stoktan karşılamak istiyoruz?" sorusundan gelir (hizmet düzeyi):
-      bozulmayan ürün : %95. Fazla kalan ürün bozulmaz, rafta bekler; az sipariş ise satış kaybıdır.
-      bozulabilen ürün: fire maliyeti ile kaçan satışın kârı dengelenir (gazeteci satıcısı
-                        problemi / newsvendor). Ayrıntı service_level() içinde.
+  - How many days to cover: until the next delivery (delivery interval), but never longer than
+    the product's shelf life. The forecast covers 7 days; longer periods repeat the 7-day forecast.
+  - Safety stock = z x forecast error x sqrt(number of days). The more the forecast misses,
+    the more safety stock.
+  - z comes from "what share of demand do we want to serve from stock?" (service level):
+      non-perishable: 95%. Leftovers do not spoil and wait on the shelf; ordering too little loses sales.
+      perishable:     waste cost is balanced against the profit of a lost sale (the newsvendor
+                      problem). Details in service_level().
 
-Alış fiyatı ürün kartından gelir. Girilmemişse satış fiyatının COST_RATIO katı kabul edilir.
+The purchase price comes from the product card. If missing, COST_RATIO x sale price is assumed.
 """
 from __future__ import annotations
 
@@ -26,24 +26,24 @@ from statistics import NormalDist
 
 import numpy as np
 
-COST_RATIO = 0.60          # alış fiyatı girilmemişse: satış fiyatı x 0.60 (yani %40 kâr)
-PERISHABLE_DAYS = 7        # raf ömrü 7 gün veya daha az olan ürün "bozulabilir" sayılır
+COST_RATIO = 0.60          # no purchase price: sale price x 0.60 (i.e. 40% margin)
+PERISHABLE_DAYS = 7        # a product with a shelf life of 7 days or less counts as "perishable"
 NON_PERISHABLE_SERVICE = 0.95
-MIN_SERVICE = 0.50         # bozulabilir üründe bile beklenen satışın altına inilmez
+MIN_SERVICE = 0.50         # even for perishables, never order below expected sales
 MAX_SERVICE = 0.95
-DEFAULT_COVER_DAYS = 7     # teslimat aralığı bilinmiyorsa
-MAX_COVER_DAYS = 28        # en fazla 4 haftalık sipariş
+DEFAULT_COVER_DAYS = 7     # when the delivery interval is unknown
+MAX_COVER_DAYS = 28        # order at most 4 weeks' worth
 
 
 def unit_cost(price: float, purchase_price=None) -> float:
-    """Alış fiyatı. Ürün kartında girilmişse o kullanılır, yoksa satış fiyatının %60'ı varsayılır."""
+    """Purchase price. Uses the product card value if entered, otherwise assumes 60% of the sale price."""
     if has_purchase_price(purchase_price):
         return float(purchase_price)
     return float(price) * COST_RATIO
 
 
 def has_purchase_price(purchase_price) -> bool:
-    """Alış fiyatı girilmiş mi? (boş veya NaN değilse)"""
+    """Is a purchase price entered? (not empty and not NaN)"""
     return purchase_price is not None and purchase_price == purchase_price and float(purchase_price) >= 0
 
 
@@ -52,17 +52,17 @@ def is_perishable(shelf_life_days) -> bool:
 
 
 def service_level(price: float, shelf_life_days, cover: int, cost: float | None = None) -> float:
-    """Talebin yüzde kaçı stoktan karşılansın? (0.95 = %95)
+    """What share of demand should be served from stock? (0.95 = 95%)
 
-    Bozulabilir ürün (gazeteci satıcısı problemi):
-      bir ürün eksik alınırsa  -> satış kaçar, kayıp = kâr
-      bir ürün fazla alınırsa  -> fire olabilir, kayıp = alış fiyatı x fire olma payı
-      en iyi oran = kâr / (kâr + alış fiyatı x fire olma payı)
-    Fire olma payı: fazla kalan ürün bir sonraki teslimat döneminde de satılabilir.
-    Raf ömrü 1 gün olan ekmekte artan her şey çöpe gider (pay = 1); raf ömrü 4 gün olan
-    ve 2 günde bir gelen sütte artanın yarısı bir sonraki dönemde satılır (pay = 2/4).
+    Perishable product (the newsvendor problem):
+      one unit too few  -> a sale is lost, loss = margin
+      one unit too many -> it may be wasted, loss = purchase price x chance of being wasted
+      best ratio = margin / (margin + purchase price x chance of being wasted)
+    Chance of being wasted: leftovers can still sell in the next delivery period.
+    For bread with a 1-day shelf life every leftover is thrown away (share = 1); for milk with a
+    4-day shelf life delivered every 2 days, half of the leftovers sell next period (share = 2/4).
 
-    cost: alış fiyatı. Verilmezse satış fiyatının %60'ı kabul edilir.
+    cost: purchase price. If not given, 60% of the sale price is assumed.
     """
     if not is_perishable(shelf_life_days):
         return NON_PERISHABLE_SERVICE
@@ -72,23 +72,23 @@ def service_level(price: float, shelf_life_days, cover: int, cost: float | None 
         cost = unit_cost(price)
     margin = price - cost
     if margin <= 0:
-        # Zararına satılan ürün: fazla almanın hiçbir faydası yok
+        # Sold at a loss: buying extra brings no benefit
         return MIN_SERVICE
     waste_share = min(1.0, cover / shelf_life_days)
     return float(np.clip(margin / (margin + cost * waste_share), MIN_SERVICE, MAX_SERVICE))
 
 
 def z_score(service: float) -> float:
-    """Hizmet düzeyini normal dağılım katsayısına çevirir (0.95 -> 1.645, 0.50 -> 0)."""
+    """Turns a service level into a normal distribution factor (0.95 -> 1.645, 0.50 -> 0)."""
     return NormalDist().inv_cdf(min(max(service, 0.001), 0.999))
 
 
 def forecast_error_std(daily_sales) -> float:
-    """Günlük tahmin hatasının standart sapması (adet).
+    """Standard deviation of the daily forecast error (units).
 
-    Son 8 haftada her gün için "son 4 haftada aynı günün ortalaması" tahmini yapılır
-    ve gerçek satışla farkına bakılır. Geçmiş kısaysa satışların karekökü kullanılır
-    (rastgele satışlarda ortalaması m olan bir günün sapması yaklaşık karekök m'dir).
+    For every day in the last 8 weeks, an "average of the same weekday over the previous 4 weeks"
+    forecast is made and compared with actual sales. With short history the square root of sales
+    is used (for random sales, a day with mean m has a deviation of about sqrt(m)).
     """
     y = np.asarray(daily_sales, float)
     if len(y) < 35:
@@ -101,7 +101,7 @@ def forecast_error_std(daily_sales) -> float:
 
 
 def cover_days(delivery_every, shelf_life_days) -> int:
-    """Siparişin kaç günlük satışı karşılaması gerektiği."""
+    """How many days of sales the order should cover."""
     days = int(delivery_every) if delivery_every else DEFAULT_COVER_DAYS
     if shelf_life_days:
         days = min(days, int(shelf_life_days))
@@ -109,13 +109,13 @@ def cover_days(delivery_every, shelf_life_days) -> int:
 
 
 def extend_forecast(daily_forecast, days: int) -> np.ndarray:
-    """Tahmini istenen gün sayısına uzatır: 7 günlük tahmin hafta hafta tekrarlanır."""
+    """Extends the forecast to the wanted number of days: the 7-day forecast repeats week by week."""
     f = np.asarray(daily_forecast, float)
     return np.resize(f, days) if f.size else np.zeros(days)
 
 
 def order_quantity(daily_forecast, current_stock: float, sigma: float, service: float) -> dict:
-    """Sipariş miktarı = beklenen satış + yedek stok - elimdeki stok (eksi olamaz)."""
+    """Order quantity = expected sales + safety stock - stock on hand (never negative)."""
     f = np.asarray(daily_forecast, float)
     expected = float(f.sum())
     safety = max(0.0, z_score(service) * sigma * sqrt(len(f)))
