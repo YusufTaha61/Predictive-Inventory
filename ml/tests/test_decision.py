@@ -1,4 +1,4 @@
-"""Akıllı sipariş hesabının testleri (src/decision.py)."""
+"""Tests for the smart order calculation (src/decision.py)."""
 import unittest
 
 from src import decision
@@ -10,11 +10,11 @@ class ServiceLevelTest(unittest.TestCase):
         self.assertEqual(decision.service_level(35, None, 7), 0.95)
 
     def test_one_day_product_never_below_expected_sales(self):
-        # Ekmek: artan her şey çöpe gider, ama hedef beklenen satışın altına inmez
+        # Bread: every leftover is thrown away, but the target never drops below expected sales
         self.assertEqual(decision.service_level(15, 1, 1), decision.MIN_SERVICE)
 
     def test_leftover_sold_next_period_raises_target(self):
-        # Süt: 4 gün dayanıyor, 2 günde bir geliyor -> ekmekten daha yüksek hedef
+        # Milk: lasts 4 days, delivered every 2 days -> higher target than bread
         milk = decision.service_level(45, 4, 2)
         self.assertGreater(milk, decision.MIN_SERVICE)
         self.assertLess(milk, decision.MAX_SERVICE)
@@ -29,7 +29,7 @@ class PurchasePriceTest(unittest.TestCase):
         self.assertAlmostEqual(decision.unit_cost(15, float("nan")), 9)
 
     def test_higher_margin_raises_target(self):
-        # Süt: kâr yüksekse eksik kalmak daha pahalı -> daha yüksek hedef
+        # Milk: with a high margin, running short costs more -> higher target
         cheap = decision.service_level(45, 4, 2, cost=20)
         expensive = decision.service_level(45, 4, 2, cost=40)
         self.assertGreater(cheap, expensive)

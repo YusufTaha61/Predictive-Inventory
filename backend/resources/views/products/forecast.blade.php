@@ -1,21 +1,21 @@
 @php
     $methodLabels = [
-        'ml' => 'Makine öğrenmesi modeli',
-        'seasonal_average' => 'Son 4 haftanın aynı günlerinin ortalaması',
-        'history_average' => 'Mevcut satış günlerinin ortalaması',
-        'no_data' => 'Veri yok',
+        'ml' => 'Machine learning model',
+        'seasonal_average' => 'Average of the same weekday over the last 4 weeks',
+        'history_average' => 'Average of the available sales days',
+        'no_data' => 'No data',
     ];
     $riskLabels = [
-        'none' => ['Yok', 'text-leaf-700'],
-        'low' => ['Düşük', 'text-leaf-700'],
-        'medium' => ['Orta', 'text-mustard-700'],
-        'high' => ['Yüksek', 'text-tomato-700'],
+        'none' => ['None', 'text-leaf-700'],
+        'low' => ['Low', 'text-leaf-700'],
+        'medium' => ['Medium', 'text-mustard-700'],
+        'high' => ['High', 'text-tomato-700'],
     ];
-    $dayNames = ['Pazar', 'Pazartesi', 'Salı', 'Çarşamba', 'Perşembe', 'Cuma', 'Cumartesi'];
-    $shortDayNames = ['Paz', 'Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt'];
+    $dayNames = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+    $shortDayNames = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
-    // 1,50 → 1,5 ; 2,00 → 2
-    $qty = fn ($value) => rtrim(rtrim(number_format($value, 2, ',', '.'), '0'), ',');
+    // 1.50 → 1.5 ; 2.00 → 2
+    $qty = fn ($value) => rtrim(rtrim(number_format($value, 2), '0'), '.');
 
     $days = $forecast['forecast'] ?? [];
     $maxUnits = collect($days)->max('units') ?: 1;
@@ -23,11 +23,11 @@
 @endphp
 
 <x-app-layout>
-    <x-slot name="title">Tahmin: {{ $product->name }}</x-slot>
+    <x-slot name="title">Forecast: {{ $product->name }}</x-slot>
     <x-slot name="header">
-        <x-page-header :title="$product->name" subtitle="Satış tahmini, sipariş önerisi ve fire riski.">
-            <a href="{{ route('promotions.create', ['product_id' => $product->id]) }}" class="btn-secondary">Kampanya ekle</a>
-            <a href="{{ route('products.index') }}" class="btn-secondary">Ürünlere dön</a>
+        <x-page-header :title="$product->name" subtitle="Sales forecast, order suggestion and waste risk.">
+            <a href="{{ route('promotions.create', ['product_id' => $product->id]) }}" class="btn-secondary">Add campaign</a>
+            <a href="{{ route('products.index') }}" class="btn-secondary">Back to products</a>
         </x-page-header>
     </x-slot>
 
@@ -45,102 +45,102 @@
         @endforeach
 
         <div class="grid gap-6 lg:grid-cols-3">
-            {{-- Öne çıkan karar: sipariş önerisi --}}
+            {{-- The main decision: order suggestion --}}
             <div class="card overflow-hidden lg:col-span-1">
                 <div class="bg-leaf-500 p-6 text-white">
-                    <p class="text-sm text-white/80">Sipariş önerisi</p>
+                    <p class="text-sm text-white/80">Order suggestion</p>
                     @if (isset($order['suggested_order']))
-                        <p class="mt-2 font-display text-5xl font-semibold tracking-tight tabular-nums">{{ number_format($order['suggested_order'], 0, ',', '.') }}</p>
-                        <p class="mt-1 text-white/85">{{ $product->unit }} sipariş ver</p>
+                        <p class="mt-2 font-display text-5xl font-semibold tracking-tight tabular-nums">{{ number_format($order['suggested_order'], 0) }}</p>
+                        <p class="mt-1 text-white/85">{{ $product->unit }} to order</p>
                     @else
-                        <p class="mt-2 font-display text-2xl font-semibold">Hesaplanamadı</p>
-                        <p class="mt-1 text-white/85">{{ $order['error'] ?? 'Yeterli veri yok' }}</p>
+                        <p class="mt-2 font-display text-2xl font-semibold">Could not calculate</p>
+                        <p class="mt-1 text-white/85">{{ $order['error'] ?? 'Not enough data' }}</p>
                     @endif
                 </div>
                 <dl class="divide-y divide-line text-sm">
                     <div class="flex justify-between px-6 py-3">
-                        <dt class="text-ink-muted">Elindeki stok</dt>
+                        <dt class="text-ink-muted">Stock on hand</dt>
                         <dd class="font-medium tabular-nums">{{ $qty($stock) }} {{ $product->unit }}</dd>
                     </div>
                     @if (isset($order['cover_days']))
                         <div class="flex justify-between px-6 py-3">
-                            <dt class="text-ink-muted">Kaç günlük</dt>
-                            <dd class="font-medium tabular-nums">{{ $order['cover_days'] }} gün <span class="text-ink-muted">(sonraki teslimata kadar)</span></dd>
+                            <dt class="text-ink-muted">Covers</dt>
+                            <dd class="font-medium tabular-nums">{{ $order['cover_days'] }} {{ Str::plural('day', $order['cover_days']) }} <span class="text-ink-muted">(until next delivery)</span></dd>
                         </div>
                         <div class="flex justify-between px-6 py-3">
-                            <dt class="text-ink-muted">Beklenen satış</dt>
+                            <dt class="text-ink-muted">Expected sales</dt>
                             <dd class="font-medium tabular-nums">{{ $qty($order['expected_sales']) ?: '0' }} {{ $product->unit }}</dd>
                         </div>
                         <div class="flex justify-between px-6 py-3">
-                            <dt class="text-ink-muted">Yedek stok</dt>
+                            <dt class="text-ink-muted">Safety stock</dt>
                             <dd class="font-medium tabular-nums">{{ $qty($order['safety_stock']) ?: '0' }} {{ $product->unit }}</dd>
                         </div>
                         @if (isset($order['unit_cost']))
                             <div class="flex justify-between px-6 py-3">
-                                <dt class="text-ink-muted">Alış fiyatı</dt>
+                                <dt class="text-ink-muted">Purchase price</dt>
                                 <dd class="font-medium tabular-nums">
-                                    {{ number_format($order['unit_cost'], 2, ',', '.') }} ₺
+                                    ₺{{ number_format($order['unit_cost'], 2) }}
                                     @if ($order['cost_is_estimated'])
-                                        <span class="text-ink-muted">(tahmini, satışın %60'ı)</span>
+                                        <span class="text-ink-muted">(estimated, 60% of sale price)</span>
                                     @endif
                                 </dd>
                             </div>
                         @endif
                     @endif
                     <div class="flex justify-between px-6 py-3">
-                        <dt class="text-ink-muted">Hesap</dt>
-                        <dd class="font-medium">Beklenen satış + yedek − stok</dd>
+                        <dt class="text-ink-muted">Formula</dt>
+                        <dd class="font-medium">Sales + safety − stock</dd>
                     </div>
                 </dl>
             </div>
 
             <div class="card card-body">
-                <p class="stat-label">Önümüzdeki 7 gün beklenen satış</p>
+                <p class="stat-label">Expected sales, next 7 days</p>
                 @if ($forecast['total_next_7_days'] !== null)
                     <p class="stat-value">{{ $qty($forecast['total_next_7_days']) }} <span class="text-lg font-medium text-ink-muted">{{ $product->unit }}</span></p>
-                    <p class="stat-note">Günde ortalama {{ number_format($forecast['total_next_7_days'] / 7, 1, ',', '.') }}</p>
+                    <p class="stat-note">{{ number_format($forecast['total_next_7_days'] / 7, 1) }} per day on average</p>
                 @else
                     <p class="stat-value text-ink-muted">—</p>
-                    <p class="stat-note">Bu ürünün henüz satışı yok.</p>
+                    <p class="stat-note">This product has no sales yet.</p>
                 @endif
             </div>
 
             <div class="card card-body">
-                <p class="stat-label">Fire riski (eldeki stok)</p>
+                <p class="stat-label">Waste risk (stock on hand)</p>
                 @if ($waste === null)
                     <p class="stat-value text-ink-muted">—</p>
-                    <p class="stat-note">Raf ömrü girilmemiş, fire riski hesaplanamıyor.</p>
+                    <p class="stat-note">No shelf life entered, so waste risk cannot be calculated.</p>
                 @elseif (isset($waste['risk_level']))
                     @php $risk = $riskLabels[$waste['risk_level']] ?? [$waste['risk_level'], 'text-ink']; @endphp
                     <p class="stat-value {{ $risk[1] }}">{{ $risk[0] }}</p>
                     <p class="stat-note">
-                        Tarihi geçmeden satılamayacak tahmini miktar:
+                        Expected to expire unsold:
                         <span class="font-medium text-ink">{{ $qty($waste['units_at_risk']) }} {{ $product->unit }}</span>
                     </p>
                 @else
                     <p class="stat-value text-ink-muted">—</p>
-                    <p class="stat-note">{{ $waste['error'] ?? 'Hesaplanamadı' }}</p>
+                    <p class="stat-note">{{ $waste['error'] ?? 'Could not calculate' }}</p>
                 @endif
             </div>
         </div>
 
-        {{-- Stoktaki partiler: hangi parti ne zaman bozulacak? --}}
+        {{-- Batches in stock: when does each batch expire? --}}
         @if (! empty($waste['batches']))
             <div class="card overflow-hidden">
                 <div class="card-body pb-4">
-                    <h2 class="card-title">Stoktaki partiler</h2>
+                    <h2 class="card-title">Batches in stock</h2>
                     <p class="mt-1 text-sm text-ink-muted">
-                        Satışlar önce en eski partiden düşülür. Bozulma gününe kadar satılamayacak miktar fire riskidir.
+                        Sales come out of the oldest batch first. Whatever cannot be sold before it expires is the waste risk.
                     </p>
                 </div>
                 <div class="overflow-x-auto">
                     <table class="data-table">
                         <thead>
                             <tr>
-                                <th>Geliş</th>
-                                <th>Bozulma</th>
-                                <th class="num">Elde kalan</th>
-                                <th class="num">Fire riski</th>
+                                <th>Arrived</th>
+                                <th>Expires</th>
+                                <th class="num">Remaining</th>
+                                <th class="num">Waste risk</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -151,8 +151,8 @@
                                     $atRisk = $batch['units_at_risk'] > 0;
                                 @endphp
                                 <tr>
-                                    <td class="tabular-nums">{{ $arrived->format('d.m.Y') }}</td>
-                                    <td class="tabular-nums">{{ $expires->format('d.m.Y') }}</td>
+                                    <td class="tabular-nums">{{ $arrived->format('d M Y') }}</td>
+                                    <td class="tabular-nums">{{ $expires->format('d M Y') }}</td>
                                     <td class="num">{{ $qty($batch['quantity']) }} {{ $product->unit }}</td>
                                     <td class="num {{ $atRisk ? 'font-semibold text-tomato-700' : 'text-ink-muted' }}">
                                         {{ $atRisk ? $qty($batch['units_at_risk']) . ' ' . $product->unit : '—' }}
@@ -165,18 +165,18 @@
             </div>
         @endif
 
-        {{-- Günlük satış tahmini --}}
+        {{-- Daily sales forecast --}}
         <div class="card card-body">
             <div class="flex flex-wrap items-center justify-between gap-3">
-                <h2 class="card-title">Günlük satış tahmini</h2>
+                <h2 class="card-title">Daily sales forecast</h2>
                 <div class="flex gap-4 text-sm text-ink-soft">
-                    <span class="flex items-center gap-1.5"><span class="h-3 w-3 rounded-sm bg-leaf-500"></span>Normal gün</span>
-                    <span class="flex items-center gap-1.5"><span class="h-3 w-3 rounded-sm bg-mustard-500"></span>Kampanya günü</span>
+                    <span class="flex items-center gap-1.5"><span class="h-3 w-3 rounded-sm bg-leaf-500"></span>Normal day</span>
+                    <span class="flex items-center gap-1.5"><span class="h-3 w-3 rounded-sm bg-mustard-500"></span>Campaign day</span>
                 </div>
             </div>
 
             @if (empty($days))
-                <x-empty-state title="Tahmin yok" text="Bu ürünün stok hareketi girilince tahmin burada görünür." />
+                <x-empty-state title="No forecast" text="The forecast appears here once this product has stock movements." />
             @else
                 <div class="mt-6 grid grid-cols-7 gap-2 sm:gap-4">
                     @foreach ($days as $day)
@@ -184,8 +184,8 @@
                             $date = \Illuminate\Support\Carbon::parse($day['date']);
                             $isPromo = $day['on_promo'] ?? false;
                         @endphp
-                        <div class="flex flex-col items-center" title="{{ $date->format('d.m.Y') }} {{ $dayNames[$date->dayOfWeek] }}: {{ number_format($day['units'], 1, ',', '.') }} {{ $product->unit }}">
-                            <span class="text-sm font-medium tabular-nums">{{ number_format($day['units'], 0, ',', '.') }}</span>
+                        <div class="flex flex-col items-center" title="{{ $dayNames[$date->dayOfWeek] }} {{ $date->format('d M Y') }}: {{ number_format($day['units'], 1) }} {{ $product->unit }}">
+                            <span class="text-sm font-medium tabular-nums">{{ number_format($day['units'], 0) }}</span>
                             <div class="mt-1.5 flex h-44 w-full items-end">
                                 <div class="w-full rounded-t-md {{ $isPromo ? 'bg-mustard-500' : 'bg-leaf-500' }}"
                                      style="height: {{ max(2, round(100 * $day['units'] / $maxUnits)) }}%"></div>
@@ -195,9 +195,9 @@
                                     <span class="sm:hidden">{{ $shortDayNames[$date->dayOfWeek] }}</span>
                                     <span class="hidden sm:inline">{{ $dayNames[$date->dayOfWeek] }}</span>
                                 </p>
-                                <p class="text-xs tabular-nums text-ink-muted">{{ $date->format('d.m') }}</p>
+                                <p class="text-xs tabular-nums text-ink-muted">{{ $date->format('d M') }}</p>
                                 @if ($isPromo)
-                                    <p class="mt-1 hidden text-xs font-medium text-mustard-700 sm:block">Kampanya</p>
+                                    <p class="mt-1 hidden text-xs font-medium text-mustard-700 sm:block">Campaign</p>
                                 @endif
                             </div>
                         </div>
@@ -207,18 +207,18 @@
 
             <div class="mt-6 space-y-1 border-t border-line pt-4 text-sm text-ink-muted">
                 <p>
-                    Yöntem: <span class="font-medium text-ink">{{ $methodLabels[$forecast['method']] ?? $forecast['method'] }}</span>.
+                    Method: <span class="font-medium text-ink">{{ $methodLabels[$forecast['method']] ?? $forecast['method'] }}</span>.
                     @if (! empty($days))
-                        {{ \Illuminate\Support\Carbon::parse($days[0]['date'])->subDay()->format('d.m.Y') }} tarihine kadarki satışlar kullanıldı.
+                        Uses sales up to {{ \Illuminate\Support\Carbon::parse($days[0]['date'])->subDay()->format('d M Y') }}.
                     @endif
                 </p>
                 @if ($hasPromo)
-                    <p>Sarı günlerde kampanya var; tahmin bu günlerde satışın artacağını hesaba kattı.</p>
+                    <p>Yellow days have a campaign; the forecast expects higher sales on those days.</p>
                 @endif
                 @if ($forecast['method'] !== 'ml' && ! empty($days))
                     <p>
-                        Bu ürün için makine öğrenmesi modeli kullanılamadı (ürün yeni ya da model bu ürünü henüz tanımıyor).
-                        Modeli güncel veriyle yeniden eğitince (php artisan ml:train) bu ürün de modele dahil olur.
+                        The machine learning model could not be used for this product (the product is new or the model has not seen it yet).
+                        Retrain the model with the latest data (php artisan ml:train) to include it.
                     </p>
                 @endif
             </div>

@@ -1,33 +1,33 @@
 @php
-    // Açılış sayfasındaki örnek tahmin kartı (gerçek veri değil, gösterim amaçlı)
+    // Sample forecast card on the landing page (not real data, for illustration only)
     $sampleDays = [
-        ['Pzt', 18, false], ['Sal', 16, false], ['Çar', 17, false], ['Per', 19, false],
-        ['Cum', 24, false], ['Cmt', 34, true], ['Paz', 27, false],
+        ['Mon', 18, false], ['Tue', 16, false], ['Wed', 17, false], ['Thu', 19, false],
+        ['Fri', 24, false], ['Sat', 34, true], ['Sun', 27, false],
     ];
     $sampleMax = max(array_column($sampleDays, 1));
 
     $steps = [
-        ['Stok hareketlerini gir', 'Gelen malı, satışı ve fireyi tek tek gir ya da Excel\'den CSV dosyasıyla toplu yükle.'],
-        ['Model satışlarını öğrensin', 'Haftanın günleri, mevsim ve kampanya günleri hesaba katılarak her ürün için satış tahmini yapılır.'],
-        ['Önerileri uygula', 'Her ürün için ne kadar sipariş vermen gerektiğini ve fire riskini tek sayfada gör.'],
+        ['Record stock movements', 'Enter deliveries, sales and waste one by one, or upload many at once as a CSV file from Excel.'],
+        ['Let the model learn your sales', 'Each product gets a sales forecast that accounts for weekdays, seasons and campaign days.'],
+        ['Act on the suggestions', 'See how much to order and the waste risk for each product on one page.'],
     ];
 
     $features = [
-        ['Panel', 'Son 30 günün satışı, cirosu, fire oranı ve fire maliyeti. Stoğu azalan ürünler tek listede.', 'M3 13h4v7H3zM10 4h4v16h-4zM17 9h4v11h-4z'],
-        ['7 günlük satış tahmini', 'Her ürün için önümüzdeki haftanın günlük satış beklentisi.', 'M3 17l6-6 4 4 8-8M14 7h7v7'],
-        ['Sipariş önerisi', 'Elindeki stoğa ve beklenen satışa göre şimdi kaç adet sipariş vermen gerektiği.', 'M20 7 12 3 4 7m16 0-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4'],
-        ['Fire riski', 'Son kullanma tarihi yaklaşan stoktan ne kadarının satılamayacağı.', 'M12 9v4m0 4h.01M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z'],
-        ['Kampanya günleri', 'İndirim günlerini gir; tahmin o günlerde satışın artacağını hesaba katar.', 'M7 7h.01M7 3h5c.5 0 1 .2 1.4.6l7 7a2 2 0 0 1 0 2.8l-7 7a2 2 0 0 1-2.8 0l-7-7A2 2 0 0 1 3 12V7a4 4 0 0 1 4-4Z'],
-        ['Her şirket kendi verisini görür', 'Aynı sistemi birden fazla işletme kullanabilir; veriler birbirine karışmaz.', 'M12 15v2m-6 4h12a2 2 0 0 0 2-2v-6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2Zm10-10V7a4 4 0 0 0-8 0v4h8Z'],
+        ['Dashboard', 'Sales, revenue, waste rate and waste cost for the last 30 days, plus one list of products running low.', 'M3 13h4v7H3zM10 4h4v16h-4zM17 9h4v11h-4z'],
+        ['7-day sales forecast', 'Expected daily sales for the coming week, for every product.', 'M3 17l6-6 4 4 8-8M14 7h7v7'],
+        ['Order suggestion', 'How many units to order now, based on stock on hand and expected sales.', 'M20 7 12 3 4 7m16 0-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4'],
+        ['Waste risk', 'How much of the stock nearing its expiry date is likely to go unsold.', 'M12 9v4m0 4h.01M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z'],
+        ['Campaign days', 'Enter discount days; the forecast expects higher sales on those days.', 'M7 7h.01M7 3h5c.5 0 1 .2 1.4.6l7 7a2 2 0 0 1 0 2.8l-7 7a2 2 0 0 1-2.8 0l-7-7A2 2 0 0 1 3 12V7a4 4 0 0 1 4-4Z'],
+        ['Each company sees only its own data', 'Many businesses can use the same system without their data ever mixing.', 'M12 15v2m-6 4h12a2 2 0 0 0 2-2v-6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2Zm10-10V7a4 4 0 0 0-8 0v4h8Z'],
     ];
 @endphp
 <!DOCTYPE html>
-<html lang="tr">
+<html lang="en">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Predictive Inventory – KOBİ'ler için stok ve fire tahmini</title>
-    <meta name="description" content="Marketler, fırınlar ve şarküteriler için satış tahmini, sipariş önerisi ve fire riski.">
+    <title>Predictive Inventory – stock and waste forecasting for small businesses</title>
+    <meta name="description" content="Sales forecasts, order suggestions and waste risk for grocery stores, bakeries and delis.">
 
     <link rel="preconnect" href="https://fonts.bunny.net">
     <link href="https://fonts.bunny.net/css?family=bricolage-grotesque:500,600,700|ibm-plex-sans:400,500,600&display=swap" rel="stylesheet" />
@@ -35,7 +35,7 @@
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 
     <style>
-        /* Sayfa açılırken örnek tahmin çubukları sırayla yükselir (tek animasyon) */
+        /* The sample forecast bars grow one after another when the page opens (single animation) */
         @keyframes grow { from { transform: scaleY(0); } to { transform: scaleY(1); } }
         .grow-bar { transform-origin: bottom; animation: grow .7s cubic-bezier(.2, .8, .2, 1) both; }
         @media (prefers-reduced-motion: reduce) { .grow-bar { animation: none; } }
@@ -43,7 +43,7 @@
 </head>
 <body class="font-sans antialiased">
 
-    {{-- Üst menü --}}
+    {{-- Top menu --}}
     <header class="bg-ink text-white">
         <div class="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:px-6">
             <a href="/" class="flex items-center gap-2.5 font-display text-lg font-semibold">
@@ -53,11 +53,11 @@
             @if (Route::has('login'))
                 <nav class="flex items-center gap-2">
                     @auth
-                        <a href="{{ route('dashboard') }}" class="btn bg-leaf-300 text-ink hover:bg-leaf-200">Panele git</a>
+                        <a href="{{ route('dashboard') }}" class="btn bg-leaf-300 text-ink hover:bg-leaf-200">Go to dashboard</a>
                     @else
-                        <a href="{{ route('login') }}" class="btn text-white/85 hover:bg-white/10 hover:text-white">Giriş yap</a>
+                        <a href="{{ route('login') }}" class="btn text-white/85 hover:bg-white/10 hover:text-white">Log in</a>
                         @if (Route::has('register'))
-                            <a href="{{ route('register') }}" class="btn hidden bg-leaf-300 text-ink hover:bg-leaf-200 sm:inline-flex">Hesap oluştur</a>
+                            <a href="{{ route('register') }}" class="btn hidden bg-leaf-300 text-ink hover:bg-leaf-200 sm:inline-flex">Create account</a>
                         @endif
                     @endauth
                 </nav>
@@ -66,53 +66,53 @@
     </header>
 
     <main>
-        {{-- Giriş bölümü --}}
+        {{-- Hero section --}}
         <section class="relative overflow-hidden bg-ink text-white">
-            {{-- Arka planda raf çizgileri --}}
+            {{-- Shelf lines in the background --}}
             <div class="pointer-events-none absolute inset-0 opacity-[0.07]"
                  style="background-image: repeating-linear-gradient(to bottom, transparent 0 95px, #fff 95px 97px);"></div>
 
             <div class="relative mx-auto grid max-w-6xl items-center gap-12 px-4 pb-20 pt-12 sm:px-6 lg:grid-cols-[1.1fr_1fr] lg:pb-28 lg:pt-20">
                 <div>
                     <h1 class="font-display text-4xl font-bold leading-[1.05] tracking-tight sm:text-5xl lg:text-[3.6rem]">
-                        Ne kadar sipariş vereceğini bil, çöpe giden ürünü azalt.
+                        Know how much to order, and throw less away.
                     </h1>
                     <p class="mt-6 max-w-xl text-lg leading-relaxed text-white/75">
-                        Predictive Inventory marketinin, fırınının ya da şarküterinin satışlarından öğrenir.
-                        Her ürün için önümüzdeki 7 günün satışını, şimdi ne kadar sipariş vermen gerektiğini
-                        ve tarihi geçmeden satılamayacak stoğu gösterir.
+                        Predictive Inventory learns from your grocery store's, bakery's or deli's sales.
+                        For every product it shows the next 7 days of sales, how much to order now,
+                        and the stock that will not sell before it expires.
                     </p>
 
                     <div class="mt-8 flex flex-wrap items-center gap-3">
                         @auth
-                            <a href="{{ route('dashboard') }}" class="btn bg-leaf-300 px-5 py-3 text-base text-ink hover:bg-leaf-200">Panele git</a>
+                            <a href="{{ route('dashboard') }}" class="btn bg-leaf-300 px-5 py-3 text-base text-ink hover:bg-leaf-200">Go to dashboard</a>
                         @else
-                            <a href="{{ route('login') }}" class="btn bg-leaf-300 px-5 py-3 text-base text-ink hover:bg-leaf-200">Giriş yap</a>
+                            <a href="{{ route('login') }}" class="btn bg-leaf-300 px-5 py-3 text-base text-ink hover:bg-leaf-200">Log in</a>
                             @if (Route::has('register'))
-                                <a href="{{ route('register') }}" class="btn border border-white/25 px-5 py-3 text-base text-white hover:bg-white/10">Hesap oluştur</a>
+                                <a href="{{ route('register') }}" class="btn border border-white/25 px-5 py-3 text-base text-white hover:bg-white/10">Create account</a>
                             @endif
                         @endauth
                     </div>
 
-                    {{-- Demo hesap bilgisi sadece kendi bilgisayarımızda (APP_ENV=local) görünür --}}
+                    {{-- Demo account details are only shown on a local machine (APP_ENV=local) --}}
                     @env('local')
                         @guest
                             <p class="mt-5 text-sm text-white/55">
-                                Denemek için demo hesap: <span class="text-white/85">{{ config('demo.email') }}</span>, şifre <span class="text-white/85">{{ config('demo.password') }}</span>
+                                Try the demo account: <span class="text-white/85">{{ config('demo.email') }}</span>, password <span class="text-white/85">{{ config('demo.password') }}</span>
                             </p>
                         @endguest
                     @endenv
                 </div>
 
-                {{-- Örnek tahmin kartı --}}
+                {{-- Sample forecast card --}}
                 <div class="relative">
                     <div class="rounded-2xl bg-white p-5 text-ink shadow-lift sm:p-6">
                         <div class="flex items-start justify-between gap-4">
                             <div>
-                                <p class="text-sm text-ink-muted">Satış tahmini</p>
-                                <p class="font-display text-xl font-semibold">Süt 1 L</p>
+                                <p class="text-sm text-ink-muted">Sales forecast</p>
+                                <p class="font-display text-xl font-semibold">Milk 1 L</p>
                             </div>
-                            <span class="badge-gray">Önümüzdeki 7 gün</span>
+                            <span class="badge-gray">Next 7 days</span>
                         </div>
 
                         <div class="mt-6 flex h-40 items-end gap-2 sm:gap-3" aria-hidden="true">
@@ -131,28 +131,28 @@
                         </div>
                         <p class="mt-3 flex items-center gap-2 text-xs text-ink-muted">
                             <span class="inline-block h-2.5 w-2.5 rounded-sm bg-mustard-500"></span>
-                            Cumartesi kampanya var, satış artıyor
+                            Campaign on Saturday, sales go up
                         </p>
 
                         <div class="mt-5 grid grid-cols-2 gap-3">
                             <div class="rounded-xl bg-leaf-50 p-4">
-                                <p class="text-sm text-leaf-800">Sipariş ver</p>
-                                <p class="mt-1 font-display text-2xl font-semibold text-leaf-800">96 adet</p>
+                                <p class="text-sm text-leaf-800">Order</p>
+                                <p class="mt-1 font-display text-2xl font-semibold text-leaf-800">96 pcs</p>
                             </div>
                             <div class="rounded-xl bg-tomato-50 p-4">
-                                <p class="text-sm text-tomato-700">Fire riski</p>
-                                <p class="mt-1 font-display text-2xl font-semibold text-tomato-700">4 adet</p>
+                                <p class="text-sm text-tomato-700">Waste risk</p>
+                                <p class="mt-1 font-display text-2xl font-semibold text-tomato-700">4 pcs</p>
                             </div>
                         </div>
                     </div>
-                    <p class="mt-3 text-center text-xs text-white/45">Örnek görünüm</p>
+                    <p class="mt-3 text-center text-xs text-white/45">Sample view</p>
                 </div>
             </div>
         </section>
 
-        {{-- Nasıl çalışır: gerçekten sıralı adımlar --}}
+        {{-- How it works: steps in order --}}
         <section class="mx-auto max-w-6xl px-4 py-20 sm:px-6">
-            <h2 class="font-display text-3xl font-semibold tracking-tight">Nasıl çalışır?</h2>
+            <h2 class="font-display text-3xl font-semibold tracking-tight">How does it work?</h2>
             <ol class="mt-10 grid gap-10 md:grid-cols-3 md:gap-8">
                 @foreach ($steps as $i => [$title, $text])
                     <li class="relative">
@@ -164,14 +164,14 @@
             </ol>
         </section>
 
-        {{-- Özellikler --}}
+        {{-- Features --}}
         <section class="border-y border-line bg-white">
             <div class="mx-auto max-w-6xl px-4 py-20 sm:px-6">
                 <div class="max-w-2xl">
-                    <h2 class="font-display text-3xl font-semibold tracking-tight">Küçük işletmeler için yapıldı</h2>
+                    <h2 class="font-display text-3xl font-semibold tracking-tight">Built for small businesses</h2>
                     <p class="mt-3 text-lg text-ink-soft">
-                        Marketler, fırınlar ve şarküteriler siparişi çoğu zaman alışkanlıkla verir.
-                        Bozulabilen ürünlerde bu ya fireye ya da rafın boş kalmasına yol açar.
+                        Grocery stores, bakeries and delis often order out of habit.
+                        With perishable products that leads either to waste or to empty shelves.
                     </p>
                 </div>
 
@@ -191,19 +191,19 @@
             </div>
         </section>
 
-        {{-- Son çağrı --}}
+        {{-- Final call to action --}}
         <section class="mx-auto max-w-6xl px-4 py-20 text-center sm:px-6">
             <h2 class="mx-auto max-w-2xl font-display text-3xl font-semibold tracking-tight">
-                Satış verini gir, ilk tahminini birkaç dakikada gör.
+                Enter your sales data and see your first forecast in minutes.
             </h2>
             <div class="mt-8 flex flex-wrap justify-center gap-3">
                 @auth
-                    <a href="{{ route('dashboard') }}" class="btn-primary px-5 py-3 text-base">Panele git</a>
+                    <a href="{{ route('dashboard') }}" class="btn-primary px-5 py-3 text-base">Go to dashboard</a>
                 @else
                     @if (Route::has('register'))
-                        <a href="{{ route('register') }}" class="btn-primary px-5 py-3 text-base">Hesap oluştur</a>
+                        <a href="{{ route('register') }}" class="btn-primary px-5 py-3 text-base">Create account</a>
                     @endif
-                    <a href="{{ route('login') }}" class="btn-secondary px-5 py-3 text-base">Giriş yap</a>
+                    <a href="{{ route('login') }}" class="btn-secondary px-5 py-3 text-base">Log in</a>
                 @endauth
             </div>
         </section>
@@ -215,7 +215,7 @@
                 <x-application-logo class="h-5 w-5 text-leaf-500" />
                 Predictive Inventory
             </span>
-            <span>KOBİ'ler için stok ve fire tahmini. Mezuniyet projesi, {{ date('Y') }}.</span>
+            <span>Stock and waste forecasting for small businesses. Graduation project, {{ date('Y') }}.</span>
         </div>
     </footer>
 </body>

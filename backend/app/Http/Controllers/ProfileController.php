@@ -26,8 +26,8 @@ class ProfileController extends Controller
      */
     public function update(ProfileUpdateRequest $request): RedirectResponse
     {
-        // Demo hesabın adı ve e-postası değiştirilemez (herkes aynı bilgilerle giriş yapabilsin)
-        abort_if($request->user()->isDemo(), 403, 'Demo hesabın bilgileri değiştirilemez.');
+        // The demo account's name and email cannot change (so everyone can log in with the same details)
+        abort_if($request->user()->isDemo(), 403, 'The demo account details cannot be changed.');
 
         $request->user()->fill($request->validated());
 
@@ -45,8 +45,8 @@ class ProfileController extends Controller
      */
     public function destroy(Request $request): RedirectResponse
     {
-        // Demo hesap silinemez
-        abort_if($request->user()->isDemo(), 403, 'Demo hesap silinemez.');
+        // The demo account cannot be deleted
+        abort_if($request->user()->isDemo(), 403, 'The demo account cannot be deleted.');
 
         $request->validateWithBag('userDeletion', [
             'password' => ['required', 'current_password'],

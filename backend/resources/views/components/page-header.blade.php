@@ -1,6 +1,6 @@
 @props(['title', 'subtitle' => null])
 
-{{-- Sayfanın üstündeki başlık ve sağdaki butonlar --}}
+{{-- Page title at the top with buttons on the right --}}
 <div class="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
     <div class="min-w-0">
         <h1 class="page-title">{{ $title }}</h1>

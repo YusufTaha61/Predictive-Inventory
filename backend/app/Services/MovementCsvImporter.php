@@ -5,39 +5,39 @@ namespace App\Services;
 use Illuminate\Support\Carbon;
 
 /**
- * Stok hareketlerini CSV dosyasından okur ve kontrol eder.
+ * Reads stock movements from a CSV file and checks them.
  *
- * Beklenen sütunlar (ilk satır başlık):  tarih ; urun ; tur ; miktar ; not
- *   tarih  : 16.10.2026 ya da 2026-10-16
- *   urun   : ürünün stok kodu (SKU) ya da adı
- *   tur    : giriş / satış / fire  (in / sale / waste da olur)
- *   miktar : pozitif sayı (1,5 olabilir)
- *   not    : isteğe bağlı
+ * Expected columns (first row is the header):  date ; product ; type ; quantity ; note
+ *   date     : 2026-10-16 or 16.10.2026
+ *   product  : the product's SKU or name
+ *   type     : in / sale / waste  (the Turkish giriş / satış / fire also work)
+ *   quantity : positive number (1.5 or 1,5 is fine)
+ *   note     : optional
  *
- * Excel'in kaydettiği dosyalar için: ; ve , ayırıcı, UTF-8 ve Türkçe (Windows-1254) kodlama desteklenir.
- * Bu sınıf veritabanına yazmaz, sadece satırları ve hataları döner.
+ * For files saved by Excel: ; and , separators, UTF-8 and Turkish (Windows-1254) encoding are supported.
+ * This class does not write to the database; it only returns the rows and errors.
  */
 class MovementCsvImporter
 {
     public const MAX_ROWS = 5000;
 
     private const TYPES = [
-        'in' => 'in', 'giris' => 'in', 'stok girisi' => 'in',
+        'in' => 'in', 'stock in' => 'in', 'giris' => 'in', 'stok girisi' => 'in',
         'sale' => 'sale', 'satis' => 'sale',
         'waste' => 'waste', 'fire' => 'waste',
     ];
 
     private const HEADERS = [
-        'date' => ['tarih', 'date'],
-        'product' => ['urun', 'urun adi', 'sku', 'stok kodu', 'product'],
-        'type' => ['tur', 'hareket turu', 'type'],
-        'quantity' => ['miktar', 'adet', 'quantity'],
-        'note' => ['not', 'aciklama', 'note'],
+        'date' => ['date', 'tarih'],
+        'product' => ['product', 'product name', 'sku', 'urun', 'urun adi', 'stok kodu'],
+        'type' => ['type', 'movement type', 'tur', 'hareket turu'],
+        'quantity' => ['quantity', 'qty', 'miktar', 'adet'],
+        'note' => ['note', 'not', 'aciklama'],
     ];
 
     /**
-     * @param  string  $content  dosyanın içeriği
-     * @param  array<int, array{id:int, name:string, sku:?string}>  $products  şirketin ürünleri
+     * @param  string  $content  the file's content
+     * @param  array<int, array{id:int, name:string, sku:?string}>  $products  the company's products
      * @return array{rows: array, errors: array<string>}
      */
     public function parse(string $content, array $products, Carbon $today): array
@@ -45,7 +45,7 @@ class MovementCsvImporter
         $content = $this->toUtf8($content);
         $lines = preg_split('/\r\n|\r|\n/', trim($content));
         if ($lines === [''] || count($lines) < 2) {
-            return ['rows' => [], 'errors' => ['Dosyada başlık satırından sonra hiç satır yok.']];
+            return ['rows' => [], 'errors' => ['The file has no rows after the header row.']];
         }
 
         $delimiter = substr_count($lines[0], ';') >= substr_count($lines[0], ',') ? ';' : ',';
@@ -53,16 +53,16 @@ class MovementCsvImporter
         $missing = array_diff(['date', 'product', 'type', 'quantity'], array_keys($columns));
         if ($missing) {
             return ['rows' => [], 'errors' => [
-                'Başlık satırında şu sütunlar bulunamadı: ' . implode(', ', array_map(fn ($c) => self::HEADERS[$c][0], $missing))
-                . '. Örnek dosyayı indirip onun başlıklarını kullan.',
+                'These columns are missing from the header row: ' . implode(', ', array_map(fn ($c) => self::HEADERS[$c][0], $missing))
+                . '. Download the sample file and use its headers.',
             ]];
         }
 
         if (count($lines) - 1 > self::MAX_ROWS) {
-            return ['rows' => [], 'errors' => ['Bir seferde en fazla ' . self::MAX_ROWS . ' satır yüklenebilir. Dosyayı bölerek yükle.']];
+            return ['rows' => [], 'errors' => ['At most ' . self::MAX_ROWS . ' rows can be uploaded at once. Split the file and upload the parts.']];
         }
 
-        // Ürünleri SKU'ya ve ada göre bulmak için
+        // To find products by SKU and by name
         $bySku = [];
         $byName = [];
         foreach ($products as $product) {
@@ -75,9 +75,9 @@ class MovementCsvImporter
         $rows = [];
         $errors = [];
         foreach (array_slice($lines, 1) as $i => $line) {
-            $lineNo = $i + 2; // Excel'deki satır numarası
+            $lineNo = $i + 2; // row number as shown in Excel
             if (trim($line) === '' || trim(str_replace($delimiter, '', $line)) === '') {
-                continue; // boş satır
+                continue; // empty row
             }
             $cells = str_getcsv($line, $delimiter, '"', '');
             $get = fn ($column) => trim($cells[$columns[$column] ?? -1] ?? '');
@@ -86,30 +86,30 @@ class MovementCsvImporter
 
             $date = $this->parseDate($get('date'));
             if (! $date) {
-                $rowErrors[] = "tarih anlaşılamadı (\"{$get('date')}\"), 16.10.2026 şeklinde yaz";
+                $rowErrors[] = "date not understood (\"{$get('date')}\"), write it like 2026-10-16";
             } elseif ($date->gt($today)) {
-                $rowErrors[] = 'tarih ileri bir gün olamaz';
+                $rowErrors[] = 'date cannot be in the future';
             }
 
             $productText = $get('product');
             $productId = $bySku[$this->key($productText)] ?? $byName[$this->key($productText)] ?? null;
             if (! $productId) {
-                $rowErrors[] = "\"$productText\" adında ya da stok kodunda bir ürün yok";
+                $rowErrors[] = "no product with the name or SKU \"$productText\"";
             }
 
             $type = self::TYPES[$this->key($get('type'))] ?? null;
             if (! $type) {
-                $rowErrors[] = "tür \"{$get('type')}\" olamaz, giriş, satış ya da fire yaz";
+                $rowErrors[] = "type \"{$get('type')}\" is not valid, write in, sale or waste";
             }
 
-            // Ondalıklı miktar olabilir: 1,5 ya da 1.5
+            // Quantity can have decimals: 1.5 or 1,5
             $quantity = str_replace(',', '.', $get('quantity'));
             if (! is_numeric($quantity) || (float) $quantity <= 0) {
-                $rowErrors[] = "miktar pozitif bir sayı olmalı (\"{$get('quantity')}\")";
+                $rowErrors[] = "quantity must be a positive number (\"{$get('quantity')}\")";
             }
 
             if ($rowErrors) {
-                $errors[] = "Satır $lineNo: " . implode('; ', $rowErrors) . '.';
+                $errors[] = "Row $lineNo: " . implode('; ', $rowErrors) . '.';
 
                 continue;
             }
@@ -125,7 +125,7 @@ class MovementCsvImporter
         }
 
         if (! $rows && ! $errors) {
-            $errors[] = 'Dosyada yüklenecek satır bulunamadı.';
+            $errors[] = 'No rows to upload were found in the file.';
         }
 
         return ['rows' => $rows, 'errors' => $errors];
@@ -154,8 +154,8 @@ class MovementCsvImporter
             } catch (\Throwable) {
                 continue;
             }
-            // Geçersiz günleri (31.02.2026 gibi) elemek için geri yazıp karşılaştırılır.
-            // 1.9.2026 gibi başında sıfır olmayan tarihler de kabul edilir.
+            // Format it back and compare, to reject invalid days like 31.02.2026.
+            // Dates without leading zeros like 1.9.2026 are accepted too.
             if ($date && in_array($value, [$date->format($format), $date->format(strtr($format, ['d' => 'j', 'm' => 'n']))], true)) {
                 return $date;
             }
@@ -164,7 +164,7 @@ class MovementCsvImporter
         return null;
     }
 
-    /** Karşılaştırma için: küçük harf, Türkçe karakterler sade, fazla boşluk yok */
+    /** For comparing: lower case, Turkish letters simplified, no extra spaces */
     private function key(string $text): string
     {
         $text = strtr($text, ['İ' => 'i', 'I' => 'ı']);
@@ -174,7 +174,7 @@ class MovementCsvImporter
         return preg_replace('/\s+/u', ' ', $text);
     }
 
-    /** UTF-8 değilse Excel'in Türkçe kodlamasından (Windows-1254) çevirir, baştaki BOM'u siler */
+    /** Converts from Excel's Turkish encoding (Windows-1254) if not UTF-8, and removes a leading BOM */
     private function toUtf8(string $content): string
     {
         if (str_starts_with($content, "\xEF\xBB\xBF")) {

@@ -16,13 +16,13 @@ export default {
                 display: ['"Bricolage Grotesque"', '"IBM Plex Sans"', ...defaultTheme.fontFamily.sans],
             },
             colors: {
-                // Koyu orman yeşili: kenar menü, başlıklar, satış
+                // Dark forest green: sidebar, headings, sales
                 ink: {
                     DEFAULT: '#14352b',
                     soft: '#3d5a50',
                     muted: '#6b8279',
                 },
-                // Ana renk: yaprak yeşili (butonlar, linkler, seçili menü)
+                // Main color: leaf green (buttons, links, selected menu item)
                 leaf: {
                     50: '#eef7f1',
                     100: '#d6ecdd',
@@ -35,7 +35,7 @@ export default {
                     800: '#18442b',
                     900: '#123422',
                 },
-                // Fire / hata: domates kırmızısı
+                // Waste / error: tomato red
                 tomato: {
                     50: '#fdf0ed',
                     100: '#fadbd3',
@@ -44,7 +44,7 @@ export default {
                     600: '#bf3a20',
                     700: '#9c2f1a',
                 },
-                // Kampanya: hardal sarısı
+                // Campaign: mustard yellow
                 mustard: {
                     50: '#fdf7e6',
                     100: '#faebc2',
@@ -52,7 +52,7 @@ export default {
                     500: '#e0a526',
                     700: '#8a6210',
                 },
-                // Sayfa zemini ve çizgiler
+                // Page background and lines
                 canvas: '#f2f5f3',
                 line: '#dfe6e2',
             },

@@ -32,7 +32,7 @@ class User extends Authenticatable
     }
 
     /**
-     * Demo hesap mı? Demo hesap korumalıdır: silinemez, şifresi ve bilgileri değiştirilemez.
+     * Is this the demo account? The demo account is protected: it cannot be deleted and its password and details cannot change.
      */
     public function isDemo(): bool
     {
@@ -40,7 +40,7 @@ class User extends Authenticatable
     }
 
     /**
-     * Kullanıcı bir şirkete aittir.
+     * A user belongs to a company.
      */
     public function company(): BelongsTo
     {

@@ -16,13 +16,13 @@ class ForecastService
         $this->timeout = (int) config('services.ml.timeout');
     }
 
-    /** Önümüzdeki 7 günün satış tahmini */
+    /** Sales forecast for the next 7 days */
     public function forecast(int $productId): array
     {
         return $this->get("/forecast/{$productId}");
     }
 
-    /** Kaç tane sipariş verilmeli? */
+    /** How many units should be ordered? */
     public function orderSuggestion(int $productId, float $currentStock): array
     {
         return $this->get("/order-suggestion/{$productId}", [
@@ -30,7 +30,7 @@ class ForecastService
         ]);
     }
 
-    /** Ne kadarı fire olur? */
+    /** How much will go to waste? */
     public function wasteRisk(int $productId, float $currentStock, int $shelfLifeDays): array
     {
         return $this->get("/waste-risk/{$productId}", [
@@ -39,17 +39,17 @@ class ForecastService
         ]);
     }
 
-    /** Python'a istek gönderir; hata olursa ['error' => '...'] döndürür */
+    /** Sends a request to the Python service; returns ['error' => '...'] on failure */
     private function get(string $path, array $query = []): array
     {
         try {
             $response = Http::timeout($this->timeout)->get($this->baseUrl . $path, $query);
         } catch (ConnectionException $e) {
-            return ['error' => 'Tahmin servisine bağlanılamadı. Python servisi çalışıyor mu?'];
+            return ['error' => 'Could not connect to the forecast service. Is the Python service running?'];
         }
 
         if ($response->failed()) {
-            return ['error' => $response->json('detail') ?? 'Tahmin servisi hata verdi (kod ' . $response->status() . ').'];
+            return ['error' => $response->json('detail') ?? 'The forecast service returned an error (code ' . $response->status() . ').'];
         }
 
         return $response->json();

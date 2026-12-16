@@ -15,8 +15,8 @@ class PasswordController extends Controller
      */
     public function update(Request $request): RedirectResponse
     {
-        // Demo hesabın şifresi değiştirilemez
-        abort_if($request->user()->isDemo(), 403, 'Demo hesabın şifresi değiştirilemez.');
+        // The demo account's password cannot be changed
+        abort_if($request->user()->isDemo(), 403, 'The demo account password cannot be changed.');
 
         $validated = $request->validateWithBag('updatePassword', [
             'current_password' => ['required', 'current_password'],

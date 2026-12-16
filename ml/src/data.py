@@ -1,9 +1,9 @@
-"""Veri yükleme: Laravel'in SQLite veritabanından ürünleri ve günlük satışları okur.
+"""Data loading: reads products and daily sales from Laravel's SQLite database.
 
-Python servisi veriyi kopyalamaz, doğrudan Laravel'in veritabanını okur:
+The Python service does not copy the data; it reads Laravel's database directly:
     backend/database/database.sqlite
 
-Başka bir veritabanı dosyası kullanmak için DB_PATH ortam değişkeni verilebilir.
+Set the DB_PATH environment variable to use another database file.
 """
 from __future__ import annotations
 
@@ -25,16 +25,16 @@ def db_path() -> Path:
 def _connect():
     path = db_path()
     if not path.exists():
-        raise FileNotFoundError(f"veritabanı bulunamadı: {path}")
-    # Sadece okuma modunda açılır; Python tarafı veritabanına hiçbir şey yazmaz.
-    # closing(): "with" bloğu bitince bağlantı kapanır (Windows'ta açık dosya kilitli kalmasın).
+        raise FileNotFoundError(f"database not found: {path}")
+    # Opened read-only; the Python side never writes to the database.
+    # closing(): the connection closes when the "with" block ends (so the file is not left locked on Windows).
     return closing(sqlite3.connect(f"file:{path.as_posix()}?mode=ro", uri=True))
 
 
 def load_products(product_id: int | None = None) -> pd.DataFrame:
-    """Ürünler: product_id, company_id, name, shelf_life_days, price, purchase_price.
+    """Products: product_id, company_id, name, shelf_life_days, price, purchase_price.
 
-    purchase_price (alış fiyatı) boş olabilir. Sütun henüz yoksa (migrate yapılmamışsa) boş gelir.
+    purchase_price can be empty. If the column does not exist yet (not migrated), it comes back empty.
     """
     params: tuple = ()
     where = ""
@@ -49,16 +49,16 @@ def load_products(product_id: int | None = None) -> pd.DataFrame:
 
 
 def load_daily_sales(product_id: int | None = None) -> pd.DataFrame:
-    """Günlük satış tablosu: date, product_id, units_sold.
+    """Daily sales table: date, product_id, units_sold.
 
-    - Her ürün için ilk hareket gününden veritabanındaki son güne kadar her gün bir satır vardır.
-    - Satış olmayan günler 0 olarak doldurulur (model "o gün hiç satılmadı" bilgisini de görmeli).
-    - Sadece "sale" (satış) hareketleri sayılır; giriş ve fire satış değildir.
+    - Each product has one row per day from its first movement to the last day in the database.
+    - Days without sales are filled with 0 (the model should also see "nothing sold that day").
+    - Only "sale" movements count; stock in and waste are not sales.
     """
     only_one = "" if product_id is None else "AND product_id = ?"
     params: tuple = () if product_id is None else (product_id,)
     with _connect() as con:
-        # date(): tarih "2026-10-16" ya da "2026-10-16 00:00:00" olarak kayıtlı olabilir
+        # date(): the date may be stored as "2026-10-16" or "2026-10-16 00:00:00"
         sales = pd.read_sql_query(
             f"""SELECT product_id, date(moved_on) AS date, SUM(quantity) AS units_sold
                 FROM stock_movements
@@ -73,7 +73,7 @@ def load_daily_sales(product_id: int | None = None) -> pd.DataFrame:
                 GROUP BY product_id""",
             con, params=params,
         )
-        # Son gün tüm şirketler için aynıdır: veritabanındaki en son hareket günü
+        # The last day is the same for all companies: the latest movement day in the database
         last_day = con.execute("SELECT MAX(date(moved_on)) FROM stock_movements").fetchone()[0]
 
     if first.empty or last_day is None:
@@ -82,7 +82,7 @@ def load_daily_sales(product_id: int | None = None) -> pd.DataFrame:
     sales["date"] = pd.to_datetime(sales["date"])
     last_day = pd.Timestamp(last_day)
 
-    # Her ürün için boşluksuz bir gün listesi oluştur, satışları üzerine yerleştir
+    # Build a gap-free list of days for each product and put the sales on it
     frames = []
     for row in first.itertuples():
         days = pd.date_range(pd.Timestamp(row.first_day), last_day, freq="D")
@@ -95,7 +95,7 @@ def load_daily_sales(product_id: int | None = None) -> pd.DataFrame:
 
 
 def load_stock_movements(product_id: int) -> pd.DataFrame:
-    """Bir ürünün tüm stok hareketleri: date, type ('in' / 'sale' / 'waste'), quantity (eskiden yeniye)."""
+    """All stock movements of a product: date, type ('in' / 'sale' / 'waste'), quantity (oldest first)."""
     with _connect() as con:
         return pd.read_sql_query(
             """SELECT date(moved_on) AS date, type, quantity
@@ -107,9 +107,9 @@ def load_stock_movements(product_id: int) -> pd.DataFrame:
 
 
 def load_promotions(product_id: int | None = None) -> pd.DataFrame:
-    """Kampanyalar: product_id, starts_on, ends_on, discount_percent.
+    """Campaigns: product_id, starts_on, ends_on, discount_percent.
 
-    Laravel'deki promotions tablosundan okunur. Tablo henüz yoksa (migrate yapılmamışsa) boş döner.
+    Read from Laravel's promotions table. Returns empty if the table does not exist yet (not migrated).
     """
     columns = ["product_id", "starts_on", "ends_on", "discount_percent"]
     only_one = "" if product_id is None else "WHERE product_id = ?"
@@ -129,10 +129,10 @@ def load_promotions(product_id: int | None = None) -> pd.DataFrame:
 
 
 def load_delivery_every(product_id: int | None = None) -> dict[int, int]:
-    """Her ürün için tedarikçinin kaç günde bir mal getirdiği (son 90 gündeki stok girişlerinden).
+    """How often (in days) the supplier delivers each product (from stock-in records in the last 90 days).
 
-    Ardışık iki giriş arasındaki gün sayılarının ortancası (median) alınır.
-    En az 3 girişi olmayan ürün listede yer almaz (teslimat aralığı bilinmiyor).
+    Takes the median of the days between consecutive deliveries.
+    Products with fewer than 3 deliveries are left out (delivery interval unknown).
     """
     only_one = "" if product_id is None else "AND product_id = ?"
     params: tuple = () if product_id is None else (product_id,)
@@ -154,7 +154,7 @@ def load_delivery_every(product_id: int | None = None) -> dict[int, int]:
 
 
 def promo_days(promos: pd.DataFrame) -> pd.DataFrame:
-    """Kampanyaları gün gün açar: date, product_id, on_promo (1), price_ratio (indirimli fiyat / normal fiyat)."""
+    """Expands campaigns day by day: date, product_id, on_promo (1), price_ratio (discounted price / normal price)."""
     rows = []
     for p in promos.itertuples():
         discount = 0.0 if pd.isna(p.discount_percent) else float(p.discount_percent)
@@ -162,6 +162,6 @@ def promo_days(promos: pd.DataFrame) -> pd.DataFrame:
             rows.append({"date": day, "product_id": p.product_id, "on_promo": 1, "price_ratio": 1 - discount / 100})
     if not rows:
         return pd.DataFrame(columns=["date", "product_id", "on_promo", "price_ratio"])
-    # Aynı güne iki kampanya düşerse (Laravel bunu engelliyor ama) en büyük indirim geçerli
+    # If two campaigns fall on the same day (Laravel prevents this, but still) the biggest discount wins
     return pd.DataFrame(rows).groupby(["date", "product_id"], as_index=False).agg(
         on_promo=("on_promo", "max"), price_ratio=("price_ratio", "min"))

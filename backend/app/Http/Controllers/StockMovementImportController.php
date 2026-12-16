@@ -10,8 +10,8 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Stok hareketlerini CSV dosyasından toplu yükleme.
- * Dosyada tek bir hata bile varsa hiçbir satır kaydedilmez.
+ * Bulk upload of stock movements from a CSV file.
+ * If the file has even one error, no rows are saved.
  */
 class StockMovementImportController extends Controller
 {
@@ -22,21 +22,21 @@ class StockMovementImportController extends Controller
 
     public function store(Request $request, MovementCsvImporter $importer)
     {
-        // Dosya sunucuya ulaşamadıysa PHP'nin verdiği gerçek sebebi göster
+        // If the file never reached the server, show the real reason PHP gives
         $upload = $request->file('file');
         if ($upload && ! $upload->isValid()) {
-            return back()->withErrors(['file' => 'Dosya sunucuya yüklenemedi. Sebep: ' . $upload->getErrorMessage()]);
+            return back()->withErrors(['file' => 'The file could not be uploaded to the server. Reason: ' . $upload->getErrorMessage()]);
         }
 
         $request->validate([
             'file' => ['required', 'file', 'extensions:csv,txt', 'max:2048'],
         ], [
-            'file.required' => 'Bir CSV dosyası seç.',
-            'file.extensions' => 'Dosya .csv uzantılı olmalı. Excel\'de "Farklı Kaydet → CSV" ile kaydedebilirsin.',
+            'file.required' => 'Choose a CSV file.',
+            'file.extensions' => 'The file must be a .csv file. In Excel use "Save As → CSV".',
             'file.max' => 'Dosya en fazla 2 MB olabilir.',
         ]);
 
-        // 1) Dosyayı oku ve satırları kontrol et
+        // 1) Read the file and check the rows
         $products = $this->companyProducts($request)->keyBy('id');
         $result = $importer->parse(
             file_get_contents($upload->getRealPath()),
@@ -48,27 +48,27 @@ class StockMovementImportController extends Controller
             return $this->failed($result['errors']);
         }
 
-        // 2) Yükleme sonrası hiçbir ürünün stoğu eksiye düşmemeli
+        // 2) No product's stock may go below zero after the upload
         $effects = [];
         foreach ($result['rows'] as $row) {
             $effect = $row['type'] === StockMovement::TYPE_IN ? $row['quantity'] : -$row['quantity'];
             $effects[$row['product_id']] = ($effects[$row['product_id']] ?? 0) + $effect;
         }
 
-        $format = fn ($n) => rtrim(rtrim(number_format($n, 2, ',', '.'), '0'), ',');
+        $format = fn ($n) => rtrim(rtrim(number_format($n, 2), '0'), '.');
         $stockErrors = [];
         foreach ($effects as $productId => $effect) {
             $product = $products[$productId];
             $stock = $product->currentStock();
             if ($stock + $effect < 0) {
-                $stockErrors[] = "{$product->name}: mevcut stok {$format($stock)}, yükleme sonrası {$format($stock + $effect)} olur. Önce stok girişlerini ekle.";
+                $stockErrors[] = "{$product->name}: current stock is {$format($stock)} and would be {$format($stock + $effect)} after the upload. Add the stock-in rows first.";
             }
         }
         if ($stockErrors) {
             return $this->failed($stockErrors);
         }
 
-        // 3) Hepsini birden kaydet (biri bile hata verirse hiçbiri kaydedilmez)
+        // 3) Save all at once (if even one fails, none are saved)
         DB::transaction(function () use ($result, $request) {
             $now = now();
             $records = array_map(fn ($row) => [
@@ -82,7 +82,7 @@ class StockMovementImportController extends Controller
                 'updated_at' => $now,
             ], $result['rows']);
 
-            // 500'er satırlık parçalar halinde ekle (çok satırda daha hızlı)
+            // Insert in chunks of 500 rows (faster for many rows)
             foreach (array_chunk($records, 500) as $chunk) {
                 DB::table('stock_movements')->insert($chunk);
             }
@@ -91,38 +91,38 @@ class StockMovementImportController extends Controller
         $count = count($result['rows']);
 
         return redirect()->route('stock-movements.index')
-            ->with('status', "$count stok hareketi dosyadan yüklendi.");
+            ->with('status', "$count stock movements uploaded from the file.");
     }
 
-    /** Örnek dosya: şirketin kendi ürünleriyle doldurulur, Excel'de doğrudan açılır */
+    /** Sample file: filled with the company's own products, opens directly in Excel */
     public function template(Request $request)
     {
         $examples = $this->companyProducts($request)->take(3);
-        $day = Carbon::yesterday()->format('d.m.Y');
-        $types = ['Giriş', 'Satış', 'Fire'];
+        $day = Carbon::yesterday()->format('Y-m-d');
+        $types = ['In', 'Sale', 'Waste'];
 
-        $lines = ['Tarih;Ürün;Tür;Miktar;Not'];
+        $lines = ['Date;Product;Type;Quantity;Note'];
         foreach ($examples->values() as $i => $product) {
             $lines[] = implode(';', [
                 $day,
                 $product->sku ?: $product->name,
                 $types[$i],
                 $i === 0 ? 20 : 3,
-                $i === 0 ? 'Tedarikçi teslimatı' : '',
+                $i === 0 ? 'Supplier delivery' : '',
             ]);
         }
         if ($examples->isEmpty()) {
-            $lines[] = "$day;Ekmek;Satış;40;";
+            $lines[] = "$day;Bread;Sale;40;";
         }
 
-        // Baştaki BOM: Excel Türkçe karakterleri doğru göstersin
+        // Leading BOM so Excel shows non-ASCII characters correctly
         return response("\xEF\xBB\xBF" . implode("\r\n", $lines) . "\r\n", 200, [
             'Content-Type' => 'text/csv; charset=UTF-8',
-            'Content-Disposition' => 'attachment; filename="stok-hareketleri-ornek.csv"',
+            'Content-Disposition' => 'attachment; filename="stock-movements-sample.csv"',
         ]);
     }
 
-    /** Sadece giriş yapan kullanıcının şirketinin ürünleri */
+    /** Only the products of the logged-in user's company */
     private function companyProducts(Request $request)
     {
         return Product::where('company_id', $request->user()->company_id)
@@ -130,12 +130,12 @@ class StockMovementImportController extends Controller
             ->get();
     }
 
-    /** Hataları geri gönderir (en fazla 20 tanesini gösterir) */
+    /** Sends the errors back (shows at most 20) */
     private function failed(array $errors)
     {
         $shown = array_slice($errors, 0, 20);
         if (count($errors) > 20) {
-            $shown[] = '… ve ' . (count($errors) - 20) . ' hata daha.';
+            $shown[] = '… and ' . (count($errors) - 20) . ' more errors.';
         }
 
         return back()->with('import_errors', $shown);

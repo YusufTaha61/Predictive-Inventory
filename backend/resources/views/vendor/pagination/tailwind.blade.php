@@ -1,15 +1,15 @@
-{{-- Sayfa numaraları (Laravel'in varsayılan sayfalama görünümünün yerine) --}}
+{{-- Page numbers (replaces Laravel's default pagination view) --}}
 @if ($paginator->hasPages())
     <nav role="navigation" aria-label="Sayfalar" class="flex items-center justify-between gap-4">
         <p class="hidden text-sm text-ink-muted sm:block">
-            {{ $paginator->total() }} kayıttan {{ $paginator->firstItem() }}–{{ $paginator->lastItem() }} arası
+            {{ $paginator->firstItem() }}–{{ $paginator->lastItem() }} of {{ $paginator->total() }}
         </p>
 
         <div class="flex flex-1 items-center justify-between gap-1 sm:flex-none sm:justify-end">
             @if ($paginator->onFirstPage())
-                <span class="btn-secondary pointer-events-none px-3 py-1.5 opacity-40" aria-disabled="true">Önceki</span>
+                <span class="btn-secondary pointer-events-none px-3 py-1.5 opacity-40" aria-disabled="true">Previous</span>
             @else
-                <a href="{{ $paginator->previousPageUrl() }}" rel="prev" class="btn-secondary px-3 py-1.5">Önceki</a>
+                <a href="{{ $paginator->previousPageUrl() }}" rel="prev" class="btn-secondary px-3 py-1.5">Previous</a>
             @endif
 
             <div class="hidden items-center gap-1 sm:flex">
@@ -30,9 +30,9 @@
             </div>
 
             @if ($paginator->hasMorePages())
-                <a href="{{ $paginator->nextPageUrl() }}" rel="next" class="btn-secondary px-3 py-1.5">Sonraki</a>
+                <a href="{{ $paginator->nextPageUrl() }}" rel="next" class="btn-secondary px-3 py-1.5">Next</a>
             @else
-                <span class="btn-secondary pointer-events-none px-3 py-1.5 opacity-40" aria-disabled="true">Sonraki</span>
+                <span class="btn-secondary pointer-events-none px-3 py-1.5 opacity-40" aria-disabled="true">Next</span>
             @endif
         </div>
     </nav>

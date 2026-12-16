@@ -1,6 +1,6 @@
-# Sanal ortam (her bilgisayarda pip install -r requirements.txt ile yeniden kurulur)
+# Virtual environment (rebuilt on each machine with pip install -r requirements.txt)
 .venv/
 __pycache__/
 
-# Eğitilen model dosyası (python -m src.train ile yeniden üretilir)
+# Trained model file (rebuilt with python -m src.train)
 models/

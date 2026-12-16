@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="tr">
+<html lang="en">
     <head>
         <meta charset="utf-8">
         <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -14,7 +14,7 @@
     </head>
     <body class="font-sans antialiased">
         <div class="grid min-h-screen lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
-            {{-- Sol: tanıtım paneli (geniş ekranda) --}}
+            {{-- Left: intro panel (wide screens) --}}
             <aside class="relative hidden overflow-hidden bg-ink p-12 text-white lg:flex lg:flex-col lg:justify-between">
                 <div class="pointer-events-none absolute inset-0 opacity-[0.07]"
                      style="background-image: repeating-linear-gradient(to bottom, transparent 0 95px, #fff 95px 97px);"></div>
@@ -26,17 +26,17 @@
 
                 <div class="relative max-w-md">
                     <p class="font-display text-3xl font-semibold leading-tight">
-                        Ne kadar sipariş vereceğini bil, çöpe giden ürünü azalt.
+                        Know how much to order, and throw less away.
                     </p>
                     <p class="mt-4 text-white/70">
-                        Satış tahmini, sipariş önerisi ve fire riski; her ürün için tek sayfada.
+                        Sales forecast, order suggestion and waste risk, on one page for every product.
                     </p>
                 </div>
 
-                <p class="relative text-sm text-white/45">KOBİ'ler için stok ve fire tahmini</p>
+                <p class="relative text-sm text-white/45">Stock and waste forecasting for small businesses</p>
             </aside>
 
-            {{-- Sağ: form --}}
+            {{-- Right: form --}}
             <main class="flex flex-col px-4 py-8 sm:px-6">
                 <a href="/" class="flex items-center gap-2.5 font-display text-lg font-semibold text-ink lg:hidden">
                     <x-application-logo class="h-8 w-8 text-leaf-500" />

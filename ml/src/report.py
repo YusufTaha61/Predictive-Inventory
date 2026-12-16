@@ -1,20 +1,20 @@
-"""Grafikler ve tablolar: model karşılaştırması ve özellik önemi (tez ve sunum için).
+"""Charts and tables: model comparison and feature importance (for the thesis and slides).
 
-ml klasöründe çalıştır (önce model eğitilmiş olmalı):   python -m src.report
+Run in the ml folder (the model must be trained first):   python -m src.report
 
-Üretilen dosyalar (ml/reports/):
-  model_comparison.csv / .png     her yöntemin 7 gün sonrası tahmin hatası (WAPE, düşük = iyi)
-  feature_importance.csv / .png   model en çok hangi bilgilere bakıyor?
+Files produced (ml/reports/):
+  model_comparison.csv / .png     each method's 7-days-ahead forecast error (WAPE, lower = better)
+  feature_importance.csv / .png   which information does the model rely on most?
 
-Özellik önemi nasıl ölçülür (permutation importance): model son 60 gün hariç tüm veriyle
-eğitilir, son 60 günde test edilir. Sonra bir özelliğin değerleri karıştırılır ve hatanın ne
-kadar arttığına bakılır. Hata çok artıyorsa model o özelliğe çok güveniyordur.
+How feature importance is measured (permutation importance): the model is trained on all data
+except the last 60 days and tested on the last 60 days. Then one feature's values are shuffled
+and we look at how much the error grows. If the error grows a lot, the model relies on that feature.
 """
 from __future__ import annotations
 
 import matplotlib
 
-matplotlib.use("Agg")  # pencere açmadan dosyaya çizer
+matplotlib.use("Agg")  # draws to a file without opening a window
 import joblib
 import matplotlib.pyplot as plt
 import pandas as pd
@@ -27,31 +27,31 @@ from .train import MODEL_PATH, SEED, get_models
 REPORTS_DIR = ML_DIR / "reports"
 TEST_DAYS = 60
 
-# Grafiklerde özellik adlarının Türkçesi
+# Readable feature names for the charts
 FEATURE_NAMES = {
-    "lag_7_ratio": "Geçen hafta aynı gün",
-    "lag_14_ratio": "2 hafta önce aynı gün",
-    "lag_21_ratio": "3 hafta önce aynı gün",
-    "lag_28_ratio": "4 hafta önce aynı gün",
-    "dow_mean_4_ratio": "Son 4 haftada aynı günün ort.",
-    "roll_mean_7_ratio": "Son 7 günün ortalaması",
-    "roll_std_28_ratio": "Satış dalgalanması",
-    "roll_mean_28": "Ürünün normal satış seviyesi",
-    "dow": "Haftanın günü",
-    "month": "Ay",
-    "day_of_year": "Yılın günü (mevsim)",
-    "is_weekend": "Hafta sonu",
-    "is_holiday": "Bayram",
-    "on_promo": "Kampanya var mı",
-    "price_ratio": "İndirim oranı",
-    "shelf_life_days": "Raf ömrü",
-    "price": "Fiyat",
-    "product_code": "Ürün",
+    "lag_7_ratio": "Same day last week",
+    "lag_14_ratio": "Same day 2 weeks ago",
+    "lag_21_ratio": "Same day 3 weeks ago",
+    "lag_28_ratio": "Same day 4 weeks ago",
+    "dow_mean_4_ratio": "Same weekday, 4-week avg.",
+    "roll_mean_7_ratio": "Last 7 days average",
+    "roll_std_28_ratio": "Sales volatility",
+    "roll_mean_28": "Product's normal sales level",
+    "dow": "Day of week",
+    "month": "Month",
+    "day_of_year": "Day of year (season)",
+    "is_weekend": "Weekend",
+    "is_holiday": "Public holiday",
+    "on_promo": "Campaign day",
+    "price_ratio": "Discount ratio",
+    "shelf_life_days": "Shelf life",
+    "price": "Price",
+    "product_code": "Product",
 }
 
 
 def model_comparison(bundle: dict) -> None:
-    """Eğitimde ölçülen hataları (bundle["metrics"]) tablo ve grafik olarak kaydeder."""
+    """Saves the errors measured in training (bundle["metrics"]) as a table and a chart."""
     table = pd.DataFrame(bundle["metrics"]).sort_values("wape")
     table.to_csv(REPORTS_DIR / "model_comparison.csv", index=False)
 
@@ -59,15 +59,15 @@ def model_comparison(bundle: dict) -> None:
     fig, ax = plt.subplots(figsize=(8, 4.2))
     ax.barh(table["model"], table["wape"], color=colors)
     for y, value in enumerate(table["wape"]):
-        ax.text(value, y, f" %{value:.1f}", va="center", fontsize=9)
-    ax.set_xlim(0, table["wape"].max() * 1.15)  # sağdaki yüzde yazısına yer kalsın
-    ax.invert_yaxis()  # en iyi model en üstte
-    ax.set_xlabel("WAPE: toplam hata / toplam satış (%, düşük = iyi)")
-    ax.set_title("7 gün sonrası tahmin hatası\nyeşil: ML modelleri, gri: basit yöntemler", fontsize=11)
+        ax.text(value, y, f" {value:.1f}%", va="center", fontsize=9)
+    ax.set_xlim(0, table["wape"].max() * 1.15)  # leave room for the percentage labels on the right
+    ax.invert_yaxis()  # best model on top
+    ax.set_xlabel("WAPE: total error / total sales (%, lower = better)")
+    ax.set_title("Forecast error 7 days ahead\ngreen: ML models, grey: simple methods", fontsize=11)
     fig.tight_layout()
     fig.savefig(REPORTS_DIR / "model_comparison.png", dpi=150)
     plt.close(fig)
-    print("Model karşılaştırması:")
+    print("Model comparison:")
     print(table.to_string(index=False))
 
 
@@ -89,21 +89,21 @@ def feature_importance(bundle: dict) -> None:
     table["share_pct"] = 100 * table["importance"].clip(lower=0) / table["importance"].clip(lower=0).sum()
     table.round(4).to_csv(REPORTS_DIR / "feature_importance.csv", index=False)
 
-    top = table.head(12).iloc[::-1]  # en önemli en üstte görünsün
+    top = table.head(12).iloc[::-1]  # most important on top
     fig, ax = plt.subplots(figsize=(8, 5))
     ax.barh(top["name"], top["share_pct"], color="#2E7D32")
-    ax.set_xlabel("Önem payı (%)")
-    ax.set_title(f"{bundle['model_name']}: model en çok hangi bilgilere bakıyor?")
+    ax.set_xlabel("Share of importance (%)")
+    ax.set_title(f"{bundle['model_name']}: which information does the model rely on most?")
     fig.tight_layout()
     fig.savefig(REPORTS_DIR / "feature_importance.png", dpi=150)
     plt.close(fig)
-    print("\nEn önemli 5 özellik:")
+    print("\nTop 5 features:")
     print(table.head(5)[["name", "share_pct"]].round(1).to_string(index=False))
 
 
 def main() -> None:
     if not MODEL_PATH.exists():
-        raise SystemExit("Model dosyası yok. Önce modeli eğit: python -m src.train (veya php artisan ml:train)")
+        raise SystemExit("No model file. Train the model first: python -m src.train (or php artisan ml:train)")
     bundle = joblib.load(MODEL_PATH)
     REPORTS_DIR.mkdir(exist_ok=True)
     model_comparison(bundle)

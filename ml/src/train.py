@@ -1,15 +1,15 @@
-"""Model eğitimi: basit yöntemleri ve ML modellerini karşılaştırır, en iyisini kaydeder.
+"""Model training: compares the simple methods with the ML models and saves the best one.
 
-ml klasöründe çalıştır:   python -m src.train
+Run in the ml folder:   python -m src.train
 
-Değerlendirme zamana göre yapılır (rolling-origin): model hep geçmişle eğitilir,
-hemen sonraki 60 günde test edilir. Bu 3 kez tekrarlanır ve ortalama alınır.
-Rastgele bölme yapılmaz, çünkü o zaman model "geleceği görerek" öğrenmiş olurdu.
+Evaluation goes by time (rolling origin): the model is always trained on the past and tested
+on the next 60 days. This is repeated 3 times and averaged.
+There is no random split, because then the model would learn by "seeing the future".
 
-Ölçütler (7 gün sonrası için yapılan tahminlerde, adet olarak):
-  MAE   ortalama mutlak hata (günde kaç adet yanılıyor)
-  WAPE  toplam hata / toplam satış (% olarak; ne kadar düşükse o kadar iyi)
-  bias  toplam (tahmin - gerçek) / toplam satış; artı = fazla tahmin, eksi = az tahmin
+Metrics (for forecasts made 7 days ahead, in units):
+  MAE   mean absolute error (how many units it misses by per day)
+  WAPE  total error / total sales (in %; the lower the better)
+  bias  total (forecast - actual) / total sales; positive = over-forecast, negative = under-forecast
 """
 from __future__ import annotations
 
@@ -47,15 +47,15 @@ def get_models() -> dict:
 
 
 def predict_units(model, rows: pd.DataFrame, features: list[str] = FEATURES) -> np.ndarray:
-    """Model oran tahmin eder; seviyeyle çarpılınca adet olur. Satış eksi olamaz.
+    """The model predicts a ratio; multiplied by the level it becomes units. Sales cannot be negative.
 
-    features: modelin eğitildiği özellik listesi (eski bir model dosyası daha az özellikle eğitilmiş olabilir).
+    features: the feature list the model was trained with (an older model file may have fewer features).
     """
     return np.clip(model.predict(rows[features]), 0, None) * rows["level"].to_numpy()
 
 
 def time_folds(df: pd.DataFrame, n_folds: int = 3, fold_days: int = 60):
-    """Her turda: test bloğundan önceki her şeyle eğit, test bloğunda ölç."""
+    """Each round: train on everything before the test block, measure on the test block."""
     end = df["date"].max()
     for k in range(n_folds, 0, -1):
         test_start = end - pd.Timedelta(days=fold_days * k - 1)
@@ -70,25 +70,25 @@ def main() -> None:
     products = load_products()
     promotions = load_promotions()
     df, product_ids = build_features(sales, products, promotions=promotions)
-    # İlk 35 günün özellikleri eksik (yeterli geçmiş yok), onlar eğitimde kullanılmaz
+    # The first 35 days have missing features (not enough history), so they are not used for training
     df = df.dropna(subset=["lag_28", "roll_std_28"]).reset_index(drop=True)
     if df.empty:
-        raise SystemExit(f"Eğitim için yeterli veri yok: en az {MIN_HISTORY_DAYS} günlük satış gerekli.")
+        raise SystemExit(f"Not enough data to train: at least {MIN_HISTORY_DAYS} days of sales are needed.")
 
-    print(f"Eğitim tablosu: {len(df):,} satır, {len(product_ids)} ürün, "
+    print(f"Training table: {len(df):,} rows, {len(product_ids)} products, "
           f"{df['date'].min().date()} - {df['date'].max().date()}, "
-          f"{int(df['on_promo'].sum()):,} kampanya günü")
+          f"{int(df['on_promo'].sum()):,} campaign days")
 
     rows = []
     for fold, train, test in time_folds(df):
         y_test = df.loc[test, "units_sold"]
         for name, column in BASELINES.items():
-            rows.append({"model": name, "kind": "basit", "fold": fold, **metrics(y_test, df.loc[test, column])})
+            rows.append({"model": name, "kind": "simple", "fold": fold, **metrics(y_test, df.loc[test, column])})
         for name, model in get_models().items():
             model.fit(df.loc[train, FEATURES], df.loc[train, "target_ratio"])
             pred = predict_units(model, df.loc[test])
             rows.append({"model": name, "kind": "ml", "fold": fold, **metrics(y_test, pred)})
-        print(f"  tur {fold}: eğitim {train.sum():,} satır, test {test.sum():,} satır")
+        print(f"  round {fold}: train {train.sum():,} rows, test {test.sum():,} rows")
 
     summary = (
         pd.DataFrame(rows)
@@ -97,10 +97,10 @@ def main() -> None:
     )
     show = summary.assign(wape=lambda s: (100 * s.wape).round(1), bias=lambda s: (100 * s.bias).round(1),
                           mae=lambda s: s.mae.round(2))
-    print(f"\n{HORIZON} gün sonrası tahmin hatası (3 turun ortalaması, wape ve bias % olarak):")
+    print(f"\nForecast error {HORIZON} days ahead (average of 3 rounds, wape and bias in %):")
     print(show.to_string(index=False))
 
-    # En iyi ML modelini tüm veriyle yeniden eğit ve kaydet
+    # Retrain the best ML model on all data and save it
     best = summary[summary.kind == "ml"].iloc[0]["model"]
     model = get_models()[best]
     model.fit(df[FEATURES], df["target_ratio"])
@@ -114,7 +114,7 @@ def main() -> None:
         "trained_until": str(df["date"].max().date()),
         "metrics": show.to_dict(orient="records"),
     }, MODEL_PATH)
-    print(f"\nEn iyi model ({best}) kaydedildi: {MODEL_PATH}")
+    print(f"\nBest model ({best}) saved: {MODEL_PATH}")
 
 
 if __name__ == "__main__":

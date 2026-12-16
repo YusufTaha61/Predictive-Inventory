@@ -4,7 +4,7 @@
 
 **SaaS-based smart stock and waste forecasting for SMEs** — graduation project.
 
-A web app that helps small shops order the right amount of stock. ML models forecast sales for the next 7 days, suggest how much to order and show which stock may expire unsold. The final decision always belongs to the shop owner. The interface is in Turkish.
+A web app that helps small shops order the right amount of stock. ML models forecast sales for the next 7 days, suggest how much to order and show which stock may expire unsold. The final decision always belongs to the shop owner..
 
 ![Dashboard](docs/screenshots/dashboard.png)
 

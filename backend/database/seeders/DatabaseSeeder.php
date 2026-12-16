@@ -14,7 +14,7 @@ class DatabaseSeeder extends Seeder
      */
     public function run(): void
     {
-        // Demo Market şirketi, kullanıcısı ve 1 yıllık stok hareketleri
+        // The Demo Market company, its user and one year of stock movements
         $this->call(DemoDataSeeder::class);
     }
 }

@@ -3,9 +3,9 @@
 @tailwind utilities;
 
 /*
- * Ortak görünüm sınıfları.
- * Sayfalarda uzun Tailwind sınıf listeleri yerine bunlar kullanılır,
- * böylece renk/boşluk değişince tek yerden değişir.
+ * Shared style classes.
+ * Pages use these instead of long Tailwind class lists,
+ * so a color or spacing change happens in one place.
  */
 
 @layer base {
@@ -23,7 +23,7 @@
 }
 
 @layer components {
-    /* Sayfa başlığı */
+    /* Page title */
     .page-title {
         @apply font-display text-2xl font-semibold tracking-tight text-ink;
     }
@@ -31,7 +31,7 @@
         @apply mt-1 text-sm text-ink-muted;
     }
 
-    /* Kutular */
+    /* Cards */
     .card {
         @apply rounded-xl border border-line bg-white shadow-card;
     }
@@ -42,7 +42,7 @@
         @apply font-display text-base font-semibold text-ink;
     }
 
-    /* Butonlar */
+    /* Buttons */
     .btn {
         @apply inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2 text-sm font-medium transition
                focus:outline-none focus-visible:ring-2 focus-visible:ring-leaf-400 focus-visible:ring-offset-2
@@ -58,7 +58,7 @@
         @apply btn bg-tomato-500 text-white hover:bg-tomato-600 focus-visible:ring-tomato-500;
     }
 
-    /* Tablo içi küçük işlem linkleri */
+    /* Small action links inside tables */
     .action-link {
         @apply rounded text-sm font-medium text-leaf-600 hover:text-leaf-800 hover:underline
                focus:outline-none focus-visible:ring-2 focus-visible:ring-leaf-400;
@@ -71,7 +71,7 @@
         @apply font-medium text-leaf-600 underline decoration-leaf-200 underline-offset-2 hover:decoration-leaf-500;
     }
 
-    /* Form alanları */
+    /* Form fields */
     .field-label {
         @apply block text-sm font-medium text-ink;
     }
@@ -83,7 +83,7 @@
         @apply mt-1.5 text-sm text-ink-muted;
     }
 
-    /* Tablolar */
+    /* Tables */
     .data-table {
         @apply w-full text-left text-sm;
     }
@@ -103,7 +103,7 @@
         @apply text-right tabular-nums;
     }
 
-    /* Etiketler */
+    /* Badges */
     .badge {
         @apply inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-medium;
     }
@@ -123,7 +123,7 @@
         @apply badge bg-canvas text-ink-muted ring-1 ring-inset ring-line;
     }
 
-    /* Bilgi kutuları */
+    /* Alert boxes */
     .alert {
         @apply flex items-start gap-3 rounded-xl border px-4 py-3 text-sm;
     }
@@ -137,7 +137,7 @@
         @apply alert border-mustard-400/40 bg-mustard-50 text-mustard-700;
     }
 
-    /* Panel özet sayıları */
+    /* Dashboard summary numbers */
     .stat-label {
         @apply text-sm text-ink-muted;
     }

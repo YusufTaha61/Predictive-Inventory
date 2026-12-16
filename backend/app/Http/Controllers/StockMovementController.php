@@ -13,7 +13,7 @@ use Illuminate\View\View;
 class StockMovementController extends Controller
 {
     /**
-     * Şirketin stok hareketlerini en yeniden eskiye listeler.
+     * Lists the company's stock movements, newest first.
      */
     public function index(Request $request): View
     {
@@ -27,7 +27,7 @@ class StockMovementController extends Controller
     }
 
     /**
-     * Yeni hareket formu. Ürün listesi sadece bu şirketin ürünleridir.
+     * New movement form. The product list only has this company's products.
      */
     public function create(Request $request): View
     {
@@ -41,7 +41,7 @@ class StockMovementController extends Controller
         $data = $request->validate([
             'product_id' => [
                 'required',
-                // Ürün mutlaka kullanıcının kendi şirketine ait olmalı.
+                // The product must belong to the user's own company.
                 Rule::exists('products', 'id')->where('company_id', $request->user()->company_id),
             ],
             'type' => ['required', Rule::in(array_keys(StockMovement::TYPES))],
@@ -50,33 +50,33 @@ class StockMovementController extends Controller
             'note' => ['nullable', 'string', 'max:255'],
         ]);
 
-        // Satış veya fire, eldeki stoktan fazla olamaz.
+        // A sale or waste cannot be more than the stock on hand.
         if ($data['type'] !== StockMovement::TYPE_IN) {
             $product = Product::find($data['product_id']);
             $stock = $product->currentStock();
 
             if ($data['quantity'] > $stock) {
-                $stockText = rtrim(rtrim(number_format($stock, 2, ',', '.'), '0'), ',');
+                $stockText = rtrim(rtrim(number_format($stock, 2), '0'), '.');
 
                 throw ValidationException::withMessages([
-                    'quantity' => "Stokta yeterli ürün yok. Mevcut stok: {$stockText} ".ucfirst($product->unit),
+                    'quantity' => "Not enough stock. Current stock: {$stockText} ".$product->unit,
                 ]);
             }
         }
 
-        // stockMovements() üzerinden oluşturunca company_id otomatik doldurulur.
+        // Creating through stockMovements() fills in company_id automatically.
         $request->user()->company->stockMovements()->create($data);
 
-        return redirect()->route('stock-movements.index')->with('status', 'Hareket kaydedildi.');
+        return redirect()->route('stock-movements.index')->with('status', 'Movement saved.');
     }
 
     public function destroy(Request $request, StockMovement $stockMovement): RedirectResponse
     {
-        // Başka şirketin kaydına erişilmeye çalışılırsa 404 döner.
+        // Trying to reach another company's record returns 404.
         abort_unless($stockMovement->company_id === $request->user()->company_id, 404);
 
         $stockMovement->delete();
 
-        return redirect()->route('stock-movements.index')->with('status', 'Hareket silindi.');
+        return redirect()->route('stock-movements.index')->with('status', 'Movement deleted.');
     }
 }

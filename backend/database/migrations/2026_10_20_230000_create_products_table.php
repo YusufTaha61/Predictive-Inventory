@@ -16,12 +16,12 @@ return new class extends Migration
             $table->foreignId('company_id')->constrained()->cascadeOnDelete();
             $table->string('name');
             $table->string('sku')->nullable();
-            $table->string('unit')->default('adet');
+            $table->string('unit')->default('pcs');
             $table->decimal('price', 10, 2)->default(0);
             $table->unsignedInteger('shelf_life_days')->nullable();
             $table->timestamps();
 
-            // Aynı şirkette iki ürün aynı stok koduna (SKU) sahip olamaz.
+            // Two products in the same company cannot share a SKU.
             $table->unique(['company_id', 'sku']);
         });
     }

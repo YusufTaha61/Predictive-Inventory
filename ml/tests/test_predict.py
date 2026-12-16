@@ -1,8 +1,8 @@
-"""Tahmin ve sipariş önerisi testleri (src/predict.py).
+"""Tests for the forecast and order suggestion (src/predict.py).
 
-Laravel'in gerçek veritabanı kullanılmaz: her test çalışmasında geçici, küçük bir SQLite
-veritabanı oluşturulur ve DB_PATH ile Python servisine gösterilir. Model olmadan çalışır
-(basit yöntemler test edilir).
+Laravel's real database is not used: each test run creates a small temporary SQLite
+database and points the Python service at it with DB_PATH. It runs without a model
+(the simple methods are tested).
 """
 import os
 import sqlite3
@@ -23,17 +23,17 @@ def create_db(path):
                                       type TEXT, quantity REAL, moved_on TEXT);
         CREATE TABLE promotions (id INTEGER PRIMARY KEY, company_id INT, product_id INT,
                                  starts_on TEXT, ends_on TEXT, discount_percent REAL);
-        INSERT INTO products VALUES (1, 1, 'Ekmek', 15, 1), (2, 1, 'Makarna', 35, 730),
-                                    (3, 1, 'Yeni ürün', 50, 3), (4, 1, 'Hareketsiz', 10, NULL);
+        INSERT INTO products VALUES (1, 1, 'Bread', 15, 1), (2, 1, 'Pasta', 35, 730),
+                                    (3, 1, 'New product', 50, 3), (4, 1, 'No movements', 10, NULL);
     """)
     rows = []
-    for i in range(60):  # Ekmek ve makarna: 60 gün, her gün 10 satış, iki günde bir giriş
+    for i in range(60):  # Bread and pasta: 60 days, 10 sales a day, a delivery every other day
         day = (LAST_DAY - timedelta(days=59 - i)).isoformat()
         for pid in (1, 2):
             rows.append((1, pid, "sale", 10, day))
             if i % 2 == 0:
                 rows.append((1, pid, "in", 20, day))
-    for i in range(10):  # Yeni ürün: sadece 10 günlük geçmiş
+    for i in range(10):  # New product: only 10 days of history
         rows.append((1, 3, "sale", 4, (LAST_DAY - timedelta(days=9 - i)).isoformat()))
     con.executemany("INSERT INTO stock_movements (company_id, product_id, type, quantity, moved_on) "
                     "VALUES (?, ?, ?, ?, ?)", rows)

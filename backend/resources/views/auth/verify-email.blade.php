@@ -1,11 +1,11 @@
 <x-guest-layout>
     <div class="mb-4 text-sm text-ink-soft">
-        {{ 'Kaydolduğun için teşekkürler. Başlamadan önce e-postana gönderdiğimiz bağlantıya tıklayarak adresini doğrula. E-posta gelmediyse yenisini gönderebiliriz.' }}
+        {{ 'Thanks for signing up. Before you start, please verify your email address by clicking the link we sent you. If the email did not arrive, we can send another one.' }}
     </div>
 
     @if (session('status') == 'verification-link-sent')
         <div class="mb-4 font-medium text-sm text-leaf-600">
-            {{ 'Kayıtta verdiğin e-posta adresine yeni bir doğrulama bağlantısı gönderildi.' }}
+            {{ 'A new verification link has been sent to the email address you signed up with.' }}
         </div>
     @endif
 
@@ -15,7 +15,7 @@
 
             <div>
                 <x-primary-button>
-                    {{ 'Doğrulama e-postasını tekrar gönder' }}
+                    {{ 'Resend verification email' }}
                 </x-primary-button>
             </div>
         </form>
@@ -24,7 +24,7 @@
             @csrf
 
             <button type="submit" class="underline text-sm text-ink-soft hover:text-ink rounded-md focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-leaf-400">
-                {{ 'Çıkış yap' }}
+                {{ 'Log out' }}
             </button>
         </form>
     </div>

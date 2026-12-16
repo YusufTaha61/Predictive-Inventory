@@ -10,16 +10,16 @@ class ProductForecastController extends Controller
 {
     public function __invoke(Request $request, Product $product, ForecastService $service)
     {
-        // Başka şirketin ürününe bakılamaz
+        // Another company's product cannot be viewed
         abort_unless((int) $product->company_id === (int) $request->user()->company_id, 404);
 
-        // Stok eksiye düşmüşse 0 kabul et (Python eksi stok kabul etmiyor)
+        // Treat negative stock as 0 (the Python service does not accept negative stock)
         $stock = max(0, $product->currentStock());
 
         $forecast = $service->forecast($product->id);
         $order = $service->orderSuggestion($product->id, $stock);
 
-        // Raf ömrü girilmemişse fire riski hesaplanamaz
+        // Without a shelf life the waste risk cannot be calculated
         $waste = $product->shelf_life_days
             ? $service->wasteRisk($product->id, $stock, $product->shelf_life_days)
             : null;
