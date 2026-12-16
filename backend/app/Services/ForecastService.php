@@ -8,6 +8,7 @@ use Illuminate\Support\Facades\Http;
 class ForecastService
 {
     private string $baseUrl;
+
     private int $timeout;
 
     public function __construct()
@@ -43,13 +44,13 @@ class ForecastService
     private function get(string $path, array $query = []): array
     {
         try {
-            $response = Http::timeout($this->timeout)->get($this->baseUrl . $path, $query);
+            $response = Http::timeout($this->timeout)->get($this->baseUrl.$path, $query);
         } catch (ConnectionException $e) {
             return ['error' => 'Could not connect to the forecast service. Is the Python service running?'];
         }
 
         if ($response->failed()) {
-            return ['error' => $response->json('detail') ?? 'The forecast service returned an error (code ' . $response->status() . ').'];
+            return ['error' => $response->json('detail') ?? 'The forecast service returned an error (code '.$response->status().').'];
         }
 
         return $response->json();

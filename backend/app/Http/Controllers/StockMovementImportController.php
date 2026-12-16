@@ -25,7 +25,7 @@ class StockMovementImportController extends Controller
         // If the file never reached the server, show the real reason PHP gives
         $upload = $request->file('file');
         if ($upload && ! $upload->isValid()) {
-            return back()->withErrors(['file' => 'The file could not be uploaded to the server. Reason: ' . $upload->getErrorMessage()]);
+            return back()->withErrors(['file' => 'The file could not be uploaded to the server. Reason: '.$upload->getErrorMessage()]);
         }
 
         $request->validate([
@@ -116,7 +116,7 @@ class StockMovementImportController extends Controller
         }
 
         // Leading BOM so Excel shows non-ASCII characters correctly
-        return response("\xEF\xBB\xBF" . implode("\r\n", $lines) . "\r\n", 200, [
+        return response("\xEF\xBB\xBF".implode("\r\n", $lines)."\r\n", 200, [
             'Content-Type' => 'text/csv; charset=UTF-8',
             'Content-Disposition' => 'attachment; filename="stock-movements-sample.csv"',
         ]);
@@ -135,7 +135,7 @@ class StockMovementImportController extends Controller
     {
         $shown = array_slice($errors, 0, 20);
         if (count($errors) > 20) {
-            $shown[] = '… and ' . (count($errors) - 20) . ' more errors.';
+            $shown[] = '… and '.(count($errors) - 20).' more errors.';
         }
 
         return back()->with('import_errors', $shown);

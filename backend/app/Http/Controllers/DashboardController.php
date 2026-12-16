@@ -17,15 +17,14 @@ class DashboardController extends Controller
      * Perishable products (shelf life of 7 days or less) have a lower limit.
      */
     private const LOW_STOCK_DAYS = 3;
-    private const LOW_STOCK_DAYS_PERISHABLE = 1;
 
-    /** There is no cost data here, so cost = 70% of the price */
-    private const COST_RATE = 0.7;
+    private const LOW_STOCK_DAYS_PERISHABLE = 1;
 
     public function __invoke(Request $request)
     {
         // 1) Only products of the logged-in user's company
         $products = Product::where('company_id', $request->user()->company_id)
+            ->withStockTotals()
             ->orderBy('name')
             ->get()
             ->keyBy('id');
@@ -81,7 +80,7 @@ class DashboardController extends Controller
             $totals['sale'] += $p['sale'];
             $totals['waste'] += $p['waste'];
             $totals['revenue'] += $p['sale'] * $price;
-            $totals['waste_cost'] += $p['waste'] * $price * self::COST_RATE;
+            $totals['waste_cost'] += $p['waste'] * $products[$id]->unitCost();
         }
         $totals['waste_rate'] = $totals['sale'] + $totals['waste'] > 0
             ? 100 * $totals['waste'] / ($totals['sale'] + $totals['waste'])
@@ -93,7 +92,7 @@ class DashboardController extends Controller
             ->map(fn ($p, $id) => [
                 'product' => $products[$id],
                 'waste' => $p['waste'],
-                'cost' => $p['waste'] * (float) $products[$id]->price * self::COST_RATE,
+                'cost' => $p['waste'] * $products[$id]->unitCost(),
                 'rate' => 100 * $p['waste'] / ($p['sale'] + $p['waste']),
             ])
             ->sortByDesc('cost')

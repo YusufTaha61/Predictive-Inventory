@@ -18,12 +18,13 @@ class TrainModel extends Command
         // The ml folder sits next to backend
         $mlDir = base_path('../ml');
         $python = PHP_OS_FAMILY === 'Windows'
-            ? $mlDir . '/.venv/Scripts/python.exe'
-            : $mlDir . '/.venv/bin/python';
+            ? $mlDir.'/.venv/Scripts/python.exe'
+            : $mlDir.'/.venv/bin/python';
 
         if (! file_exists($python)) {
             $this->error("Python not found: {$python}");
             $this->line('Set up the virtual environment (.venv) in the ml folder first.');
+
             return self::FAILURE;
         }
 
@@ -38,24 +39,28 @@ class TrainModel extends Command
 
         if ($result->failed()) {
             $this->error('Training failed.');
+
             return self::FAILURE;
         }
 
         // 2) Load the new model into the running service
         $this->info('2/2 Loading the new model into the service...');
         try {
-            $response = Http::timeout(30)->post(rtrim(config('services.ml.url'), '/') . '/reload');
+            $response = Http::timeout(30)->post(rtrim(config('services.ml.url'), '/').'/reload');
         } catch (ConnectionException $e) {
             $this->warn('The ML service is not running. The model was saved and will load automatically when the service starts.');
+
             return self::SUCCESS;
         }
 
         if ($response->failed()) {
-            $this->error('The service could not load the model: ' . ($response->json('detail') ?? $response->status()));
+            $this->error('The service could not load the model: '.($response->json('detail') ?? $response->status()));
+
             return self::FAILURE;
         }
 
-        $this->info('Tamam! Model: ' . $response->json('model') . ', veri: ' . $response->json('trained_until') . ' tarihine kadar');
+        $this->info('Tamam! Model: '.$response->json('model').', veri: '.$response->json('trained_until').' tarihine kadar');
+
         return self::SUCCESS;
     }
 }

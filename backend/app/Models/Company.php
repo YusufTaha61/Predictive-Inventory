@@ -33,7 +33,6 @@ class Company extends Model
         return $this->hasMany(StockMovement::class);
     }
 
-    
     /**
      * A company can have many campaigns.
      */

@@ -10,7 +10,9 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 class StockMovement extends Model
 {
     public const TYPE_IN = 'in';
+
     public const TYPE_SALE = 'sale';
+
     public const TYPE_WASTE = 'waste';
 
     /**

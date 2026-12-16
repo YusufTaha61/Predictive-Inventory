@@ -53,13 +53,13 @@ class MovementCsvImporter
         $missing = array_diff(['date', 'product', 'type', 'quantity'], array_keys($columns));
         if ($missing) {
             return ['rows' => [], 'errors' => [
-                'These columns are missing from the header row: ' . implode(', ', array_map(fn ($c) => self::HEADERS[$c][0], $missing))
-                . '. Download the sample file and use its headers.',
+                'These columns are missing from the header row: '.implode(', ', array_map(fn ($c) => self::HEADERS[$c][0], $missing))
+                .'. Download the sample file and use its headers.',
             ]];
         }
 
         if (count($lines) - 1 > self::MAX_ROWS) {
-            return ['rows' => [], 'errors' => ['At most ' . self::MAX_ROWS . ' rows can be uploaded at once. Split the file and upload the parts.']];
+            return ['rows' => [], 'errors' => ['At most '.self::MAX_ROWS.' rows can be uploaded at once. Split the file and upload the parts.']];
         }
 
         // To find products by SKU and by name
@@ -109,7 +109,7 @@ class MovementCsvImporter
             }
 
             if ($rowErrors) {
-                $errors[] = "Row $lineNo: " . implode('; ', $rowErrors) . '.';
+                $errors[] = "Row $lineNo: ".implode('; ', $rowErrors).'.';
 
                 continue;
             }
@@ -150,7 +150,7 @@ class MovementCsvImporter
     {
         foreach (['d.m.Y', 'd/m/Y', 'Y-m-d'] as $format) {
             try {
-                $date = Carbon::createFromFormat('!' . $format, $value);
+                $date = Carbon::createFromFormat('!'.$format, $value);
             } catch (\Throwable) {
                 continue;
             }
